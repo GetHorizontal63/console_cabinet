@@ -172,6 +172,24 @@ def patch_windows() -> None:
     patch(main_cpp, "window title",
           lambda t: sub_once(rf'L"{PROJECT}"', f'L"{APP_NAME}"', t, already=f'L"{APP_NAME}"'))
 
+    # Proper file details (Properties > Details, Task Manager, Defender): the
+    # template fills them with the project name and the org id.
+    rc = ROOT / "windows/runner/Runner.rc"
+    details = {
+        "CompanyName": APP_NAME,
+        "FileDescription": APP_NAME,
+        "ProductName": APP_NAME,
+        "LegalCopyright": "Copyright (C) Console Cabinet contributors. GPL-3.0.",
+    }
+
+    def set_details(t: str) -> str:
+        for key, value in details.items():
+            t = re.sub(rf'(VALUE\s+"{key}",\s*)"[^"]*"', lambda m, v=value: f'{m.group(1)}"{v}"', t)
+        return t
+
+    if rc.exists():
+        patch(rc, "file details", set_details)
+
 
 def main() -> None:
     ap = argparse.ArgumentParser()

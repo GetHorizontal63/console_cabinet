@@ -61,6 +61,29 @@ class Settings {
   String? get appearance => _prefs.getString(_kAppearance);
   Future<void> setAppearance(String name) => _prefs.setString(_kAppearance, name);
 
+  /// Windows: where each PC store lives (steam, gog, epic). Null until found or chosen.
+  String? pcFolder(String store) => _prefs.getString('pc_folder_$store');
+  Future<void> setPcFolder(String store, String? path) =>
+      path == null ? _prefs.remove('pc_folder_$store') : _prefs.setString('pc_folder_$store', path);
+
+  /// The user said they don't use this store: don't ask for its folder again.
+  bool pcSkipped(String store) => _prefs.getBool('pc_skip_$store') ?? false;
+  Future<void> setPcSkipped(String store, bool v) => _prefs.setBool('pc_skip_$store', v);
+
+  /// Cover art already looked up for PC games, keyed "store:id". An empty value
+  /// means none was found.
+  Map<String, String> get pcArt {
+    final raw = _prefs.getString('pc_art');
+    if (raw == null) return {};
+    try {
+      return (jsonDecode(raw) as Map<String, dynamic>).map((k, v) => MapEntry(k, '$v'));
+    } catch (_) {
+      return {};
+    }
+  }
+
+  Future<void> setPcArt(Map<String, String> art) => _prefs.setString('pc_art', jsonEncode(art));
+
   Map<String, InstalledRecord> get installed {
     final raw = _prefs.getString(_kInstalled);
     if (raw == null) return {};

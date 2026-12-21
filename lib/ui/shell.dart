@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart';
 
 import 'cc_widgets.dart';
@@ -8,6 +10,7 @@ import 'theme.dart';
 enum ShellTab {
   home('Home', 'Home'),
   library('Library', 'Library'),
+  pc('PC games', 'PC'),
   downloads('Downloads', 'Queue'),
   emulators('Emulators', 'Emulators'),
   profile('Profile', 'Profile');
@@ -15,6 +18,12 @@ enum ShellTab {
   const ShellTab(this.label, this.mobileLabel);
   final String label;
   final String mobileLabel;
+
+  /// Tabs shown on this device: PC games only on Windows.
+  static List<ShellTab> get shown => [
+        for (final t in values)
+          if (t != pc || Platform.isWindows) t,
+      ];
 }
 
 /// The selected top-level tab. Pushed screens set it to jump back to a tab.
@@ -59,7 +68,7 @@ class NavDesktop extends StatelessWidget {
               padding: const EdgeInsets.only(top: 18, right: 22),
               child: CcIconBox(Icons.search, onSearch, tooltip: 'Search all games'),
             ),
-          for (final t in ShellTab.values) t == active ? _active(t) : _link(t),
+          for (final t in ShellTab.shown) t == active ? _active(t) : _link(t),
           const SizedBox(width: 32),
         ]),
       );
@@ -93,7 +102,7 @@ class NavDesktop extends StatelessWidget {
       );
 }
 
-/// Mobile navigation: five equal tabs on a black bar; the active one rises as
+/// Mobile navigation: equal tabs on a black bar; the active one rises as
 /// an accent block with a bolt.
 class NavMobile extends StatelessWidget {
   const NavMobile({super.key, required this.active, required this.onTab, this.badge = 0});
@@ -125,7 +134,7 @@ class NavMobile extends StatelessWidget {
         Positioned.fill(
           bottom: inset,
           child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            for (final t in ShellTab.values) Expanded(child: t == active ? _active(t) : _link(t)),
+            for (final t in ShellTab.shown) Expanded(child: t == active ? _active(t) : _link(t)),
           ]),
         ),
       ]),

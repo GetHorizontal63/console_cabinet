@@ -7,6 +7,7 @@ import 'services/app_updater.dart';
 import 'services/catalog_service.dart';
 import 'services/installer.dart';
 import 'services/native_bridge.dart';
+import 'services/pc_library.dart';
 import 'services/settings.dart';
 import 'services/user_file_importer.dart';
 
@@ -18,7 +19,8 @@ class AppServices {
     required this.catalogService,
     required this.rommStore,
   })  : installer = Installer(settings),
-        updater = AppUpdater(settings) {
+        updater = AppUpdater(settings),
+        pc = PcLibrary(settings) {
     session = RommSession(rommStore, () => catalog);
     downloads = RomDownloadQueue(session);
   }
@@ -28,6 +30,9 @@ class AppServices {
   final CatalogService catalogService;
   final Installer installer;
   final AppUpdater updater;
+
+  /// Windows: installed Steam, GOG and Epic games.
+  final PcLibrary pc;
 
   /// The user's own RomM server: connection and saved settings, the shared
   /// library session, and the download queue.

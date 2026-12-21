@@ -38,6 +38,13 @@ class AppUpdater extends ChangeNotifier {
   static const releasesPage = 'https://github.com/$owner/$repo/releases';
   static const androidAsset = 'ConsoleCabinet-android.apk';
   static const windowsAsset = 'ConsoleCabinet-windows-x64.zip';
+  static const windowsSetupAsset = 'ConsoleCabinet-windows-setup.exe';
+
+  /// Windows: this copy was put in place by the installer (it has an
+  /// uninstaller beside it), so updates run the next setup instead of
+  /// swapping files in a portable folder.
+  static bool get installedCopy =>
+      Platform.isWindows && File(p.join(File(Platform.resolvedExecutable).parent.path, 'unins000.exe')).existsSync();
 
   final Settings settings;
 
@@ -167,7 +174,8 @@ class AppUpdater extends ChangeNotifier {
       final dir = Directory(p.join((await getTemporaryDirectory()).path, 'cc-update'));
       if (await dir.exists()) await dir.delete(recursive: true); // keep only the newest download
       await dir.create(recursive: true);
-      final name = Platform.isAndroid ? 'ConsoleCabinet-${u.version}.apk' : 'ConsoleCabinet-${u.version}.zip';
+      final ext = p.extension(Uri.parse(u.assetUrl).path);
+      final name = 'ConsoleCabinet-${u.version}${ext.isEmpty ? (Platform.isAndroid ? '.apk' : '.zip') : ext}';
       var last = DateTime.fromMillisecondsSinceEpoch(0);
       file = await Downloader().download(u.assetUrl, File(p.join(dir.path, name)), onProgress: (got, total) {
         final t = (total ?? 0) > 0 ? total! : u.sizeBytes;
@@ -203,13 +211,30 @@ class AppUpdater extends ChangeNotifier {
     }
     if (Platform.isWindows) {
       try {
-        await _installWindows(f);
+        if (f.path.toLowerCase().endsWith('.exe')) {
+          await _runSetup(f);
+        } else {
+          await _installWindows(f);
+        }
       } catch (e) {
         _set(UpdatePhase.failed, msg: 'Could not install: $e');
       }
     }
   }
 
+  /// Installed copy: the new setup replaces the files silently once this app
+  /// has closed, keeps the shortcuts and uninstaller, and starts the new version.
+  Future<void> _runSetup(File setup) async {
+    await Process.start(
+      setup.path,
+      const ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-'],
+      mode: ProcessStartMode.detached,
+    );
+    exit(0);
+  }
+
+  /// Portable copy (from the zip): unpack next to it and swap the files once
+  /// this process exits.
   Future<void> _installWindows(File zip) async {
     final staging = Directory(p.join(zip.parent.path, 'staging'));
     if (await staging.exists()) await staging.delete(recursive: true);
@@ -251,16 +276,23 @@ Start-Process -FilePath ${q(exe)}
     if (o is! Map) return null;
     final tag = o['tag_name'];
     if (tag is! String) return null;
-    final want = Platform.isAndroid ? androidAsset : windowsAsset;
+    final want = Platform.isAndroid
+        ? const [androidAsset]
+        : installedCopy
+            ? const [windowsSetupAsset, windowsAsset]
+            : const [windowsAsset];
     final assets = (o['assets'] as List? ?? const []).whereType<Map>();
-    final asset = assets.where((a) => a['name'] == want).firstOrNull;
+    Map? asset;
+    for (final name in want) {
+      asset ??= assets.where((a) => a['name'] == name).firstOrNull;
+    }
     final url = asset?['browser_download_url'];
     if (url is! String) return null;
     return UpdateInfo(
       tag.replaceFirst(RegExp('^[vV]'), ''),
       (o['body'] as String? ?? '').trim(),
       url,
-      (asset!['size'] as num?)?.toInt() ?? 0,
+      (asset?['size'] as num?)?.toInt() ?? 0,
       o['html_url'] as String? ?? releasesPage,
     );
   }

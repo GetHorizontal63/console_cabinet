@@ -77,13 +77,29 @@ jobs:
           ARGS="--release --build-number=${{ github.run_number }}"
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then ARGS="$ARGS --build-name=${GITHUB_REF_NAME#v}"; fi
           flutter build windows $ARGS
-      - name: Package
+      - name: Package (portable zip)
         shell: pwsh
         run: Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath ConsoleCabinet-windows-x64.zip
+      - name: Package (installer)
+        shell: pwsh
+        run: |
+          $iscc = (Get-Command iscc.exe -ErrorAction SilentlyContinue).Source
+          if (-not $iscc) { $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+            $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          }
+          $version = '0.0.0'
+          if ($env:GITHUB_REF -like 'refs/tags/v*') { $version = $env:GITHUB_REF_NAME.Substring(1) }
+          & $iscc "/DAppVersion=$version" installer\console_cabinet.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Move-Item dist\ConsoleCabinet-windows-setup.exe .
       - uses: actions/upload-artifact@v4
         with:
           name: windows
-          path: ConsoleCabinet-windows-x64.zip
+          path: |
+            ConsoleCabinet-windows-setup.exe
+            ConsoleCabinet-windows-x64.zip
 
   publish:
     name: Publish GitHub Release
@@ -98,5 +114,6 @@ jobs:
         with:
           files: |
             ConsoleCabinet-android.apk
+            ConsoleCabinet-windows-setup.exe
             ConsoleCabinet-windows-x64.zip
           generate_release_notes: true

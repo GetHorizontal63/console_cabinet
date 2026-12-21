@@ -18,7 +18,10 @@ Get the latest build from [Releases](https://github.com/GetHorizontal63/console_
 | Platform | File | Notes |
 |---|---|---|
 | Android 8.0+ | `ConsoleCabinet-android.apk` | Allow "Install unknown apps" for your browser, then for Console Cabinet so it can install emulators. |
-| Windows 10/11 (x64) | `ConsoleCabinet-windows-x64.zip` | Unzip anywhere and run `console_cabinet.exe`. |
+| Windows 10/11 (x64) | `ConsoleCabinet-windows-setup.exe` | Installs for your user only (no administrator prompt) into `%LOCALAPPDATA%\Programs\Console Cabinet`, with a Start menu shortcut, an optional desktop shortcut and an uninstaller in Settings → Apps. |
+| Windows, portable | `ConsoleCabinet-windows-x64.zip` | Unzip anywhere and run `console_cabinet.exe`. |
+
+The Windows builds aren't code-signed yet, so SmartScreen may say "Windows protected your PC" the first time: choose **More info → Run anyway**.
 
 ## Supported consoles
 
@@ -54,6 +57,7 @@ The app has five tabs:
 | **Home** | Featured games (release anniversaries and highly rated titles), *Jump back in*, *Recently added*, and a row per console. Wide screens get a dashboard row. Pull to refresh. |
 | **Library** | Your consoles as tiles, with RomM's own platform art. Filter by "Has games" or by maker. Each console opens a grid with search, sort (name, recently added, largest), filters (all, on device, not on device), endless scrolling, and **Download all missing** (one preferred version per game). |
 | **Downloads** | Active and finished downloads. Two run at a time, and on Android they keep going in the background with a progress notification and a **Cancel all** action. |
+| **PC games** | Windows only: installed Steam, GOG and Epic games, started from the app. |
 | **Emulators** | Pick consoles and set up their emulators, firmware and your own files. |
 | **Profile** | RomM stats, RetroAchievements username and sync, ROMs folder, appearance, show unidentified games, app updates, emulator folder (Windows), catalog, per-console settings, sign out. |
 
@@ -65,13 +69,25 @@ Archives (`.zip`, `.7z`, including archives inside archives) are extracted on An
 
 The RomM features are ported from the author's romm_to_esde_downloader Android app.
 
+## PC games (Windows)
+
+The **PC games** tab lists your installed Steam, GOG and Epic games and starts them with a click:
+
+| Store | Where it looks | How a game starts |
+| --- | --- | --- |
+| Steam | The Steam folder (from the registry, else `Program Files (x86)\Steam`), plus every library in `steamapps\libraryfolders.vdf` | `steam://rungameid/<id>` |
+| GOG | `C:\GOG Games` or `GOG Galaxy\Games`, plus every game Galaxy registered | The game's own executable, from its `goggame-*.info` |
+| Epic | `ProgramData\Epic\EpicGamesLauncher\Data\Manifests` | The Epic launcher's launch link |
+
+A store that isn't at its usual place is asked about once: choose its folder, or say you don't use it. Folders can be changed later in the Stores list on the same tab. Cover art comes from Steam's local cache, Steam's image server, or GOG's public game database (only the game's store ID is sent).
+
 ## Appearance
 
 Desktop (840 px wide and up) and mobile have their own layouts for every screen. In **Profile → Appearance** you pick one of ten colourways (red, yellow, green, orange, blue, purple, pink, silver, bronze, gold) and **Dark**, **Light** or **Match system**. Each colourway has its own dark and light shades, and text on the accent colour is picked for contrast. The choice is saved on the device.
 
 ## App updates
 
-Console Cabinet watches this repository's latest GitHub Release while it runs: at launch, every 6 hours, and whenever you return to the app (at most once every 30 minutes). Turn this off in Profile; "Check for updates" there checks on demand. On Android it downloads the new APK and hands it to the system installer. On Windows it downloads the new zip, closes, swaps in the new files and starts again. You can skip a version.
+Console Cabinet watches this repository's latest GitHub Release while it runs: at launch, every 6 hours, and whenever you return to the app (at most once every 30 minutes). Turn this off in Profile; "Check for updates" there checks on demand. On Android it downloads the new APK and hands it to the system installer. On Windows an installed copy downloads the next setup and runs it silently, then starts again; a portable copy downloads the new zip, closes, swaps in the new files and starts again. You can skip a version.
 
 ## How the catalog works
 

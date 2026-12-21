@@ -435,8 +435,11 @@ class Poster extends StatefulWidget {
     this.tag,
     this.job,
     this.titleSize = 11,
+    this.art,
   });
 
+  /// Replaces the RomM cover (PC games load their own art).
+  final Widget? art;
   final String title;
   final VoidCallback onTap;
   final String? kicker;
@@ -469,7 +472,7 @@ class _PosterState extends State<Poster> {
             onHover: (v) => setState(() => _lit = v),
             onFocusChange: (v) => setState(() => _lit = v),
             child: Stack(fit: StackFit.expand, children: [
-              CoverArt(widget.coverUrl),
+              widget.art ?? CoverArt(widget.coverUrl),
               const DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(

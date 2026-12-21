@@ -6,7 +6,9 @@ import '../ui/romm_widgets.dart';
 import '../ui/shell.dart';
 import '../ui/theme.dart';
 import '../ui/update_prompt.dart';
+import '../services/pc_library.dart';
 import 'consoles_page.dart';
+import 'pc_games_tab.dart';
 import 'romm/connect_screen.dart';
 import 'romm/downloads_tab.dart';
 import 'romm/home_tab.dart';
@@ -14,7 +16,7 @@ import 'romm/library_tab.dart';
 import 'romm/profile_tab.dart';
 
 /// App shell. Desktop: pages run full-bleed under the navigation bar.
-/// Mobile: pages above the five-tab bar at the bottom.
+/// Mobile: pages above the tab bar at the bottom.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.services});
   final AppServices services;
@@ -74,6 +76,7 @@ class _HomeScreenState extends State<HomeScreen> {
         final pages = IndexedStack(index: tab.index, children: [
           HomeTab(onConnect: _connect),
           LibraryTab(onConnect: _connect),
+          PcLibrary.supported ? const PcGamesTab() : const SizedBox.shrink(),
           const DownloadsTab(),
           ConsolesPage(services: s),
           ProfileTab(onConnect: _connect, onSignedOut: () => _select(ShellTab.home)),

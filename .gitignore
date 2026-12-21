@@ -9,6 +9,7 @@ scripts/push.py
 .pub-cache/
 .pub/
 build/
+dist/
 .metadata
 *.iml
 .idea/

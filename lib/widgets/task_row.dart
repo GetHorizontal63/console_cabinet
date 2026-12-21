@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../app_services.dart';
 import '../services/installer.dart';
+import '../ui/cc_widgets.dart';
+import '../ui/theme.dart';
 
 /// Progress of one install or download, as shown in lists.
 class TaskState {
@@ -49,21 +51,24 @@ class TaskStatus extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = task;
-    final scheme = Theme.of(context).colorScheme;
     if (t.running) {
       return Padding(
-        padding: const EdgeInsets.only(top: 8),
+        padding: const EdgeInsets.only(top: 10),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          LinearProgressIndicator(value: t.progress),
+          TrackLine(t.progress, dot: true),
           const SizedBox(height: 4),
-          Text(t.status, style: Theme.of(context).textTheme.bodySmall),
+          Row(children: [
+            Expanded(child: Text(t.status.toUpperCase(), style: CcType.label(9.5, color: Cc.mute))),
+            if (t.progress != null)
+              Text('${(t.progress! * 100).toInt()}%', style: CcType.label(9.5, color: Cc.accent)),
+          ]),
         ]),
       );
     }
     if (t.error != null) {
       return Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: Text(t.error!, style: TextStyle(color: scheme.error)),
+        padding: const EdgeInsets.only(top: 10),
+        child: Text(t.error!, style: CcType.body(11.5, color: Cc.error)),
       );
     }
     final o = t.outcome;
@@ -71,23 +76,19 @@ class TaskStatus extends StatelessWidget {
 
     Widget? action;
     if (o.kind == OutcomeKind.apkReady && o.path != null) {
-      action = FilledButton.tonal(
-        onPressed: () => runTask(t, refresh, (_) => services.installer.openApk(o.path!)),
-        child: const Text('Install'),
-      );
+      action = CcButton('Install', () => runTask(t, refresh, (_) => services.installer.openApk(o.path!)),
+          kind: CcButtonKind.accent, height: 32, fontSize: 9.5);
     } else if (o.kind == OutcomeKind.link && o.url != null) {
-      action = FilledButton.tonal(
-        onPressed: () => services.installer.openPage(o.url!),
-        child: const Text('Open'),
-      );
+      action = CcButton('Open', () => services.installer.openPage(o.url!),
+          trailingIcon: Icons.open_in_new, height: 32, fontSize: 9.5);
     }
     return Padding(
-      padding: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.only(top: 10),
       child: Row(children: [
-        Icon(Icons.check_circle, size: 18, color: scheme.primary),
-        const SizedBox(width: 8),
-        Expanded(child: Text(o.message, style: Theme.of(context).textTheme.bodySmall)),
-        if (action != null) ...[const SizedBox(width: 8), action],
+        const TargetDot(size: 10, glow: false),
+        const SizedBox(width: 10),
+        Expanded(child: Text(o.message, style: CcType.body(11.5, color: Cc.dim))),
+        if (action != null) ...[const SizedBox(width: 10), action],
       ]),
     );
   }

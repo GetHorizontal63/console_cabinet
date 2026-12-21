@@ -55,15 +55,19 @@ The app has five tabs:
 | **Library** | Your consoles as tiles, with RomM's own platform art. Filter by "Has games" or by maker. Each console opens a grid with search, sort (name, recently added, largest), filters (all, on device, not on device), endless scrolling, and **Download all missing** (one preferred version per game). |
 | **Downloads** | Active and finished downloads. Two run at a time, and on Android they keep going in the background with a progress notification and a **Cancel all** action. |
 | **Emulators** | Pick consoles and set up their emulators, firmware and your own files. |
-| **Profile** | RomM stats, RetroAchievements username and sync, ROMs folder, show unidentified games, app updates, emulator folder (Windows), catalog, per-console settings, sign out. |
+| **Profile** | RomM stats, RetroAchievements username and sync, ROMs folder, appearance, show unidentified games, app updates, emulator folder (Windows), catalog, per-console settings, sign out. |
 
-On each game page you can choose between versions (regions, revisions; USA/World preferred), download, cancel, re-download or delete the files from the device, and see when the same game is already on the device for another console ("ON PS2"). RomM tracking is editable there: now playing, backlog, status, rating, difficulty, completion and *Mark as played now*. The page also shows RetroAchievements progress with unlock dates, the summary, genres, screenshots and file list, coloured from the cover art.
+On each game page you can choose between versions (regions, revisions; USA/World preferred), download, cancel, re-download or delete the files from the device, and see when the same game is already on the device for another console ("ON PS2"). RomM tracking is editable there: now playing, backlog, status, rating, difficulty, completion and *Mark as played now*. The page also shows RetroAchievements progress with unlock dates, the summary, genres, screenshots and file list.
 
 Per-console settings: show or hide, sub-folder name or a separate folder, unzip after download, delete the archive after extracting, a folder per game, and a manual RomM platform match when the slugs differ.
 
 Archives (`.zip`, `.7z`, including archives inside archives) are extracted on Android with Apache Commons Compress, and on Windows with the built-in `tar` (7-Zip is used if installed). Credentials are kept in the system keystore (Android Keystore / Windows Credential Manager). On Android, saving to a shared ROMs folder needs **All files access**; the app asks the first time you download.
 
 The RomM features are ported from the author's romm_to_esde_downloader Android app.
+
+## Appearance
+
+Desktop (840 px wide and up) and mobile have their own layouts for every screen. In **Profile → Appearance** you pick one of ten colourways (red, yellow, green, orange, blue, purple, pink, silver, bronze, gold) and **Dark**, **Light** or **Match system**. Each colourway has its own dark and light shades, and text on the accent colour is picked for contrast. The choice is saved on the device.
 
 ## App updates
 

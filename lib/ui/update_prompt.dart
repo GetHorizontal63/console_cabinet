@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../romm/romm_models.dart' show formatBytes;
 import '../services/app_updater.dart';
-import 'romm_widgets.dart';
+import 'cc_widgets.dart';
 import 'theme.dart';
 
 /// Shows the update dialog whenever [AppUpdater.prompt] turns on.
@@ -93,52 +93,55 @@ class _UpdateDialogState extends State<_UpdateDialog> {
   Widget build(BuildContext context) {
     final u = widget.u;
     final info = u.info;
-    final t = Theme.of(context).textTheme;
-    final close = TextButton(onPressed: u.dismiss, child: const Text('Later', style: TextStyle(color: Cc.text)));
+    final later = CcButton('Later', u.dismiss, height: 38);
     switch (u.phase) {
       case UpdatePhase.available:
-        return AlertDialog(
-          title: const Text('Update available'),
-          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        return CcDialog(
+          kicker: 'Console Cabinet',
+          title: 'Update available',
+          code: 'v${info?.version ?? ''}',
+          body: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(
               'Version ${info?.version} is out. You have ${u.currentVersion}.'
               '${(info?.sizeBytes ?? 0) > 0 ? ' Download size ${formatBytes(info!.sizeBytes)}.' : ''}',
-              style: const TextStyle(color: Cc.dim),
+              style: CcType.body(12, color: Cc.dim),
             ),
             if ((info?.notes ?? '').isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Text("What's new", style: t.titleSmall),
+              const SizedBox(height: 16),
+              const SectionRule("What's new", size: 11),
+              const SizedBox(height: 8),
               ConstrainedBox(
                 constraints: const BoxConstraints(maxHeight: 220),
                 child: SingleChildScrollView(
-                  child: Text(info!.notes, style: t.bodySmall?.copyWith(color: Cc.dim)),
+                  child: Text(info!.notes, style: CcType.body(11.5, color: Cc.dim)),
                 ),
               ),
             ],
           ]),
           actions: [
-            TextButton(
-                onPressed: u.skip, child: const Text('Skip this version', style: TextStyle(color: Cc.faint))),
-            close,
-            XbButton('Update', u.download),
+            CcButton('Skip this version', u.skip, height: 38),
+            later,
+            CcButton('Update', u.download, kind: CcButtonKind.inverse, height: 38),
           ],
         );
       case UpdatePhase.downloading:
         final f = u.fraction;
-        return AlertDialog(
-          title: Text('Downloading ${info?.version}'),
-          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            ProgressBar(f),
+        return CcDialog(
+          kicker: 'Downloading',
+          title: 'Version ${info?.version}',
+          body: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            TrackLine(f, dot: true),
             const SizedBox(height: 8),
-            Text(f == null ? 'Starting…' : '${(f * 100).toInt()}%', style: t.bodySmall?.copyWith(color: Cc.dim)),
+            Text(f == null ? 'Starting…' : '${(f * 100).toInt()}%', style: CcType.label(10.5, color: Cc.mute)),
           ]),
-          actions: [TextButton(onPressed: u.dismiss, child: const Text('Hide', style: TextStyle(color: Cc.text)))],
+          actions: [CcButton('Hide', u.dismiss, height: 38)],
         );
       case UpdatePhase.ready:
         final android = Platform.isAndroid;
-        return AlertDialog(
-          title: const Text('Ready to install'),
-          content: Text(
+        return CcDialog(
+          kicker: 'Downloaded',
+          title: 'Ready to install',
+          body: Text(
             !android
                 ? 'Version ${info?.version} has downloaded. Console Cabinet will close, update itself and start again. '
                     'Your settings and downloads are kept.'
@@ -147,33 +150,35 @@ class _UpdateDialogState extends State<_UpdateDialog> {
                         'your settings and downloads are kept.'
                     : 'Android needs your OK for this app to install updates. Turn on "Allow from this source", '
                         'come back, then tap Install.',
-            style: const TextStyle(color: Cc.dim),
+            style: CcType.body(12, color: Cc.dim),
           ),
           actions: [
-            close,
-            XbButton(_allowed ? 'Install' : 'Allow installs', () async {
+            later,
+            CcButton(_allowed ? 'Install' : 'Allow installs', () async {
               if (await u.canInstall()) {
                 await u.install();
               } else {
                 await u.openInstallPermission();
               }
-            }),
+            }, kind: CcButtonKind.inverse, height: 38),
           ],
         );
       case UpdatePhase.failed:
-        return AlertDialog(
-          title: const Text('Update failed'),
-          content: Text(u.message ?? 'Something went wrong.', style: const TextStyle(color: Cc.dim)),
+        return CcDialog(
+          kicker: 'App updates',
+          title: 'Update failed',
+          body: Text(u.message ?? 'Something went wrong.', style: CcType.body(12, color: Cc.error)),
           actions: [
-            TextButton(onPressed: u.dismiss, child: const Text('Close', style: TextStyle(color: Cc.text))),
-            if (info != null) XbButton('Retry', u.download),
+            CcButton('Close', u.dismiss, height: 38),
+            if (info != null) CcButton('Retry', u.download, kind: CcButtonKind.inverse, height: 38),
           ],
         );
       default:
-        return AlertDialog(
-          title: const Text('App updates'),
-          content: const Text('Checking…'),
-          actions: [close],
+        return CcDialog(
+          kicker: 'App updates',
+          title: 'Checking…',
+          body: const TrackLine(null),
+          actions: [later],
         );
     }
   }

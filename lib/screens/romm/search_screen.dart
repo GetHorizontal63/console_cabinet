@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../romm/game_keys.dart';
+import '../../ui/cc_widgets.dart';
 import '../../ui/romm_actions.dart';
 import '../../ui/romm_widgets.dart';
+import '../../ui/shell.dart';
 import '../../ui/theme.dart';
 
 /// Search across every supported console in the RomM library.
@@ -68,58 +70,78 @@ class _SearchScreenState extends State<SearchScreen> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final q = _q.text.trim();
-    return Scaffold(
-      appBar: AppBar(
-        titleSpacing: 0,
-        title: Padding(
-          padding: const EdgeInsets.only(right: 16),
-          child: TextField(
-            controller: _q,
-            autofocus: true,
-            onChanged: _changed,
-            textInputAction: TextInputAction.search,
-            decoration: InputDecoration(
-              hintText: 'Search all games',
-              prefixIcon: const Icon(Icons.search),
-              isDense: true,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
-              enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(24), borderSide: const BorderSide(color: Cc.line)),
-              focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(24), borderSide: const BorderSide(color: Cc.crimson)),
-            ),
+  Widget _resultsSliver(bool wide, String q) {
+    final bottom = wide ? 100.0 : PushedFrame.mobileBottom + MediaQuery.paddingOf(context).bottom;
+    if (_loading && _results.isEmpty) return const SliverToBoxAdapter(child: Loading(height: 200));
+    if (q.length < 2) {
+      return const SliverToBoxAdapter(
+        child: EmptyState('Type at least two letters to search every console in your RomM library.', title: 'Search'),
+      );
+    }
+    if (_results.isEmpty && !_loading) {
+      return SliverToBoxAdapter(child: EmptyState('No games found for "$q".'));
+    }
+    return SliverPadding(
+      padding: EdgeInsets.only(bottom: bottom),
+      sliver: SliverGrid(
+        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+          maxCrossAxisExtent: wide ? 170 : 130,
+          mainAxisExtent: wide ? 181 : 150,
+          crossAxisSpacing: wide ? 16 : 10,
+          mainAxisSpacing: wide ? 16 : 10,
+        ),
+        delegate: SliverChildBuilderDelegate(
+          (context, i) => GroupPoster(
+            _results[i],
+            platformKicker: true,
+            titleSize: wide ? 10.5 : 9.5,
+            onTap: () => openGame(context, _results[i]),
           ),
+          childCount: _results.length,
         ),
       ),
-      body: RommBuilder(builder: (context) {
-        return Column(children: [
-          if (_error != null)
-            Padding(padding: const EdgeInsets.all(16), child: Text(_error!, style: const TextStyle(color: Cc.error))),
-          Expanded(
-            child: _loading && _results.isEmpty
-                ? const Loading()
-                : q.length < 2
-                    ? const EmptyState('Search across every console in your RomM library', icon: Icons.search)
-                    : _results.isEmpty && !_loading
-                        ? EmptyState('No games found for "$q"')
-                        : GridView.builder(
-                            padding: const EdgeInsets.all(16),
-                            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                              maxCrossAxisExtent: 130,
-                              childAspectRatio: 3 / 4,
-                              crossAxisSpacing: 12,
-                              mainAxisSpacing: 12,
-                            ),
-                            itemCount: _results.length,
-                            itemBuilder: (context, i) =>
-                                GroupTile(_results[i], onTap: () => openGame(context, _results[i])),
-                          ),
-          ),
-        ]);
-      }),
     );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RommBuilder(builder: (context) {
+      final wide = isWide(context);
+      final q = _q.text.trim();
+      final field = CcField(
+        null,
+        _q,
+        hint: 'Search all games',
+        autofocus: true,
+        onChanged: _changed,
+        action: TextInputAction.search,
+        prefixIcon: Icons.search,
+      );
+      final count = q.length < 2 ? null : _loading ? 'Searching…' : '${_results.length} matches';
+      final pad = wide ? EdgeInsets.fromLTRB((MediaQuery.sizeOf(context).width * 0.08).clamp(40.0, 160.0).toDouble(), 0, 40, 0)
+          : const EdgeInsets.symmetric(horizontal: 18);
+      final top = wide ? 130.0 : MediaQuery.paddingOf(context).top + 28;
+      return PushedFrame(
+        active: null,
+        child: CustomScrollView(slivers: [
+          SliverPadding(
+            padding: pad.copyWith(top: top),
+            sliver: SliverToBoxAdapter(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                PageTitle('Search', code: wide ? 'SRCH ALL ▾' : null, second: count, size: wide ? 50 : 30),
+                SizedBox(height: wide ? 24 : 16),
+                ConstrainedBox(constraints: const BoxConstraints(maxWidth: 620), child: field),
+                if (_error != null) ...[
+                  const SizedBox(height: 12),
+                  Text(_error!, style: CcType.body(12, color: Cc.error)),
+                ],
+                SizedBox(height: wide ? 28 : 18),
+              ]),
+            ),
+          ),
+          SliverPadding(padding: pad, sliver: _resultsSliver(wide, q)),
+        ]),
+      );
+    });
   }
 }

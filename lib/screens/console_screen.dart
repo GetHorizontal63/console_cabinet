@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../app_services.dart';
 import '../models/catalog.dart';
+import '../ui/cc_widgets.dart';
+import '../ui/romm_widgets.dart';
+import '../ui/shell.dart';
+import '../ui/theme.dart';
 import '../widgets/task_row.dart';
 import '../widgets/user_file_tile.dart';
 
@@ -39,75 +43,135 @@ class _ConsoleScreenState extends State<ConsoleScreen> {
     final firmware = cat.firmwareFor(c);
     final files = cat.userFilesFor(c);
     final installed = s.settings.installed;
-    final theme = Theme.of(context);
+    final wide = isWide(context);
+    final gap = wide ? 12.0 : 10.0;
 
-    return Scaffold(
-      appBar: AppBar(title: Text(c.name)),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        Text('Emulators', style: theme.textTheme.titleMedium),
-        const SizedBox(height: 8),
-        if (emus.isEmpty) Text('No ${os.label} emulator for ${c.name} yet.'),
-        for (final e in emus)
+    final emuBlock = <Widget>[
+      SectionRule('Emulators', size: wide ? 13 : 11),
+      SizedBox(height: gap),
+      if (emus.isEmpty)
+        Text('No ${os.label} emulator for ${c.name} yet.', style: CcType.body(12, color: Cc.dim)),
+      for (final e in emus)
+        Padding(
+          padding: EdgeInsets.only(bottom: gap),
+          child: _EmulatorCard(
+            emulator: e,
+            installedVersion: installed[e.id]?.version,
+            exePath: installed[e.id]?.exePath,
+            task: _task('emu:${e.id}'),
+            services: s,
+            refresh: _refresh,
+          ),
+        ),
+      if (missing.isNotEmpty)
+        Text('${os == HostOs.android ? 'Windows' : 'Android'} only: ${missing.map((e) => e.name).join(', ')}',
+            style: CcType.body(11, color: Cc.mute)),
+    ];
+
+    final fwBlock = <Widget>[
+      if (firmware.isNotEmpty) ...[
+        SizedBox(height: wide ? 30 : 24),
+        SectionRule('Official firmware', size: wide ? 13 : 11),
+        const SizedBox(height: 6),
+        Text('Downloaded straight from ${firmware.first.vendor}.', style: CcType.body(11, color: Cc.mute)),
+        SizedBox(height: gap),
+        for (final fw in firmware)
           Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: _EmulatorCard(
-              emulator: e,
-              installedVersion: installed[e.id]?.version,
-              exePath: installed[e.id]?.exePath,
-              task: _task('emu:${e.id}'),
-              services: s,
-              refresh: _refresh,
-            ),
-          ),
-        if (missing.isNotEmpty)
-          Text('${os == HostOs.android ? 'Windows' : 'Android'} only: ${missing.map((e) => e.name).join(', ')}',
-              style: theme.textTheme.bodySmall),
-        if (firmware.isNotEmpty) ...[
-          const SizedBox(height: 20),
-          Text('Official firmware', style: theme.textTheme.titleMedium),
-          Text('Downloaded straight from ${firmware.first.vendor}.', style: theme.textTheme.bodySmall),
-          const SizedBox(height: 8),
-          for (final fw in firmware)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Row(children: [
-                      const Icon(Icons.system_update_alt),
-                      const SizedBox(width: 12),
-                      Expanded(child: Text('${fw.name} (${fw.fileName})', style: theme.textTheme.titleSmall)),
-                      FilledButton.tonal(
-                        onPressed: _task('fw:${fw.id}').running
-                            ? null
-                            : () => runTask(_task('fw:${fw.id}'), _refresh,
-                                (onStatus) => s.installer.fetchFirmware(fw, onStatus: onStatus)),
-                        child: const Text('Download'),
-                      ),
+            padding: EdgeInsets.only(bottom: gap),
+            child: Plate(
+              padding: const EdgeInsets.all(16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(children: [
+                  Icon(Icons.system_update_alt, size: 20, color: Cc.accent),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(fw.name.toUpperCase(), style: CcType.label(11.5, color: Cc.fg)),
+                      const SizedBox(height: 2),
+                      Text(fw.fileName, style: CcType.body(10.5, color: Cc.mute)),
                     ]),
-                    TaskStatus(task: _task('fw:${fw.id}'), services: s, refresh: _refresh),
-                  ]),
-                ),
-              ),
+                  ),
+                  const SizedBox(width: 10),
+                  CcButton(
+                    'Download',
+                    _task('fw:${fw.id}').running
+                        ? null
+                        : () => runTask(_task('fw:${fw.id}'), _refresh,
+                            (onStatus) => s.installer.fetchFirmware(fw, onStatus: onStatus)),
+                    kind: CcButtonKind.inverse,
+                    height: 36,
+                    fontSize: 10,
+                  ),
+                ]),
+                TaskStatus(task: _task('fw:${fw.id}'), services: s, refresh: _refresh),
+              ]),
             ),
-        ],
-        if (files.isNotEmpty) ...[
-          const SizedBox(height: 20),
-          Text('Files only you can provide', style: theme.textTheme.titleMedium),
-          Text(
-            'These come from your own console. Console Cabinet checks them and puts them in place, '
-            'but never downloads them.',
-            style: theme.textTheme.bodySmall,
           ),
-          const SizedBox(height: 8),
-          for (final f in files)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: UserFileTile(file: f, services: s),
-            ),
+      ],
+    ];
+
+    final filesBlock = <Widget>[
+      if (files.isNotEmpty) ...[
+        SectionRule('Files only you can provide', size: wide ? 13 : 11),
+        const SizedBox(height: 6),
+        Text(
+          'These come from your own console. Console Cabinet checks them and puts them in place, '
+          'but never downloads them.',
+          style: CcType.body(11, color: Cc.mute),
+        ),
+        SizedBox(height: gap),
+        for (final f in files)
+          Padding(
+            padding: EdgeInsets.only(bottom: gap),
+            child: UserFileTile(file: f, services: s),
+          ),
+      ],
+    ];
+
+    final second = emus.isEmpty ? 'No ${os.label} emulator' : emus.map((e) => e.name).join(' · ');
+
+    if (wide) {
+      final w = MediaQuery.sizeOf(context).width;
+      final left = (w * 0.08).clamp(40.0, 160.0).toDouble();
+      return PushedFrame(
+        active: ShellTab.emulators,
+        child: Stack(children: [
+          Positioned.fill(child: GuideLines(xs: const [0.5], ys: const [250])),
+          Positioned.fill(
+            child: ListView(padding: EdgeInsets.fromLTRB(left, 130, 40, 100), children: [
+              PageTitle(c.name.toUpperCase(),
+                  code: '${c.id.toUpperCase()} · ${c.maker.toUpperCase()} ▾',
+                  second: second,
+                  size: c.name.length > 24 ? 38 : 46),
+              const SizedBox(height: 40),
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...emuBlock, ...fwBlock]),
+                ),
+                if (filesBlock.isNotEmpty) ...[
+                  const SizedBox(width: 40),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: filesBlock)),
+                ],
+              ]),
+            ]),
+          ),
+        ]),
+      );
+    }
+
+    final top = MediaQuery.paddingOf(context).top;
+    return PushedFrame(
+      active: ShellTab.emulators,
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(18, top + 28, 18, PushedFrame.mobileBottom + MediaQuery.paddingOf(context).bottom),
+        children: [
+          PageTitle(c.name.toUpperCase(), second: second, size: c.name.length > 18 ? 22 : 30),
+          const SizedBox(height: 24),
+          ...emuBlock,
+          ...fwBlock,
+          if (filesBlock.isNotEmpty) ...[const SizedBox(height: 24), ...filesBlock],
         ],
-      ]),
+      ),
     );
   }
 }
@@ -131,59 +195,53 @@ class _EmulatorCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final e = emulator;
     final isInstalled = installedVersion != null;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  Flexible(child: Text(e.name, style: theme.textTheme.titleSmall)),
-                  if (e.experimental) ...[
-                    const SizedBox(width: 8),
-                    const Chip(label: Text('Experimental'), visualDensity: VisualDensity.compact),
-                  ],
-                ]),
-                Text(
-                  [
-                    if (e.license.isNotEmpty) e.license,
-                    if (isInstalled) 'Installed ${installedVersion!.isEmpty ? '' : installedVersion}',
-                  ].join(' · '),
-                  style: theme.textTheme.bodySmall,
-                ),
+    final exe = exePath;
+    final home = e.homepage;
+    final meta = [
+      if (e.license.isNotEmpty) e.license,
+      if (isInstalled) 'Installed ${installedVersion!.isEmpty ? '' : 'v$installedVersion'}',
+    ].join(' · ');
+    return Plate(
+      edge: isInstalled,
+      padding: const EdgeInsets.all(16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                Text(e.name.toUpperCase(), style: CcType.display(17)),
+                if (e.experimental) const CcTag('Experimental', muted: true),
               ]),
-            ),
-            if (exePath != null)
-              IconButton(
-                tooltip: 'Launch',
-                icon: const Icon(Icons.play_arrow),
-                onPressed: () => services.installer.launch(exePath!),
-              ),
-            if (e.homepage != null)
-              IconButton(
-                tooltip: 'Project page',
-                icon: const Icon(Icons.open_in_new),
-                onPressed: () => services.installer.openPage(e.homepage!),
-              ),
-            FilledButton(
-              onPressed: task.running
-                  ? null
-                  : () => runTask(task, refresh,
-                      (onStatus) => services.installer.installEmulator(e, onStatus: onStatus)),
-              child: Text(isInstalled ? 'Update' : 'Install'),
-            ),
-          ]),
-          if (e.notes != null) ...[
-            const SizedBox(height: 6),
-            Text(e.notes!, style: theme.textTheme.bodySmall),
-          ],
-          TaskStatus(task: task, services: services, refresh: refresh),
+              if (meta.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(meta.toUpperCase(), style: CcType.label(9.5, color: isInstalled ? Cc.accent : Cc.mute)),
+              ],
+            ]),
+          ),
+          if (home != null)
+            CcIconBox(Icons.open_in_new, () => services.installer.openPage(home), tooltip: 'Project page', size: 34),
         ]),
-      ),
+        if (e.notes != null) ...[
+          const SizedBox(height: 8),
+          Text(e.notes!, style: CcType.body(11, color: Cc.dim)),
+        ],
+        const SizedBox(height: 12),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          CcButton(
+            isInstalled ? 'Update' : 'Install',
+            task.running
+                ? null
+                : () => runTask(task, refresh, (onStatus) => services.installer.installEmulator(e, onStatus: onStatus)),
+            kind: CcButtonKind.accent,
+            height: 36,
+            fontSize: 10,
+          ),
+          if (exe != null) CcButton('Launch', () => services.installer.launch(exe), icon: Icons.play_arrow, height: 36, fontSize: 10),
+        ]),
+        TaskStatus(task: task, services: services, refresh: refresh),
+      ]),
     );
   }
 }

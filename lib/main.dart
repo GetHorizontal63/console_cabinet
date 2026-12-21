@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'app_services.dart';
 import 'screens/home_screen.dart';
+import 'ui/cc_widgets.dart';
 import 'ui/romm_widgets.dart';
 import 'ui/theme.dart';
 
@@ -17,8 +18,48 @@ class ConsoleCabinetApp extends StatefulWidget {
   State<ConsoleCabinetApp> createState() => _ConsoleCabinetAppState();
 }
 
-class _ConsoleCabinetAppState extends State<ConsoleCabinetApp> {
+class _ConsoleCabinetAppState extends State<ConsoleCabinetApp> with WidgetsBindingObserver {
   AppServices? _services;
+  final _appearance = AppearanceController.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _appearance.addListener(_repaint);
+    Cc.apply(_appearance.colorway, _appearance.brightness);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _appearance.removeListener(_repaint);
+    super.dispose();
+  }
+
+  @override
+  void didChangePlatformBrightness() => _appearance.platformChanged();
+
+  /// The palette lives in statics, so every widget rebuilds when it changes,
+  /// including const ones. State (tabs, scroll, routes) is kept.
+  void _repaint() {
+    if (!mounted) return;
+    setState(() {});
+    void mark(Element e) {
+      e.markNeedsBuild();
+      e.visitChildren(mark);
+    }
+
+    (context as Element).visitChildren(mark);
+  }
+
+  void _ready(AppServices s) {
+    _appearance.set(
+      colorway: Colorway.byName(s.settings.colorway),
+      mode: AppearanceMode.byName(s.settings.appearance),
+    );
+    setState(() => _services = s);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -27,15 +68,13 @@ class _ConsoleCabinetAppState extends State<ConsoleCabinetApp> {
       title: 'Console Cabinet',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(),
-      themeMode: ThemeMode.dark,
-      // The services and the ambient glow sit above the Navigator, so every
-      // pushed screen can reach them.
+      // The services and the page background sit above the Navigator, so
+      // every pushed screen can reach them.
       builder: (context, child) => Stack(fit: StackFit.expand, children: [
-        const ColoredBox(color: Cc.black),
-        const GridBackground(),
+        ColoredBox(color: Cc.bg),
         if (services != null) AppScope(services: services, child: child!) else child!,
       ]),
-      home: _Startup(onReady: (s) => setState(() => _services = s)),
+      home: _Startup(onReady: _ready),
     );
   }
 }
@@ -63,22 +102,23 @@ class _StartupState extends State<_Startup> {
         if (scoped != null) return HomeScreen(services: scoped);
         if (snap.hasError) {
           return Scaffold(
-            body: Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Text('Could not start Console Cabinet.\n${snap.error}', textAlign: TextAlign.center),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: () => setState(() => _future = _start()),
-                    child: const Text('Try again'),
-                  ),
-                ]),
-              ),
+            backgroundColor: Cc.bg,
+            body: EmptyState(
+              'Could not start Console Cabinet.\n${snap.error}',
+              title: 'Something went wrong',
+              action: 'Try again',
+              onAction: () => setState(() => _future = _start()),
             ),
           );
         }
-        return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        return Scaffold(
+          backgroundColor: Cc.bg,
+          body: const Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+            CcGlyph(width: 44),
+            SizedBox(height: 24),
+            SizedBox(width: 140, child: TrackLine(null, height: 4)),
+          ])),
+        );
       },
     );
   }

@@ -50,6 +50,17 @@ class Settings {
   String? get skippedUpdate => _prefs.getString(_kSkippedUpdate);
   Future<void> skipUpdate(String version) => _prefs.setString(_kSkippedUpdate, version);
 
+  static const _kColorway = 'colorway';
+  static const _kAppearance = 'appearance';
+
+  /// Accent colourway name (red, yellow, green, ...). Saved per device.
+  String? get colorway => _prefs.getString(_kColorway);
+  Future<void> setColorway(String name) => _prefs.setString(_kColorway, name);
+
+  /// dark, light or system. Saved per device.
+  String? get appearance => _prefs.getString(_kAppearance);
+  Future<void> setAppearance(String name) => _prefs.setString(_kAppearance, name);
+
   Map<String, InstalledRecord> get installed {
     final raw = _prefs.getString(_kInstalled);
     if (raw == null) return {};

@@ -1,15 +1,18 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../models/catalog.dart';
 import '../../romm/game_keys.dart';
 import '../../romm/romm_models.dart';
+import '../../ui/cc_widgets.dart';
 import '../../ui/romm_actions.dart';
 import '../../ui/romm_widgets.dart';
+import '../../ui/shell.dart';
 import '../../ui/theme.dart';
 
 /// One game: versions, download / delete, RomM tracking, RetroAchievements,
-/// summary, screenshots and files, on a backdrop coloured by the cover art.
-/// Ported from romm_to_esde_downloader's GameScreen.
+/// summary, screenshots and files.
 class GameScreen extends StatefulWidget {
   const GameScreen({super.key, required this.romId, this.versionIds = const []});
   final int romId;
@@ -28,10 +31,9 @@ class _GameScreenState extends State<GameScreen> {
   String? _error;
   String? _toast;
   bool _syncing = false;
+  bool _readMore = false;
   RomUserProps? _props;
   int? _propsFor;
-  Accent? _pal;
-  String? _palFor;
 
   @override
   void initState() {
@@ -96,18 +98,42 @@ class _GameScreenState extends State<GameScreen> {
     }
   }
 
-  /// setState for the section builders in [_GameView].
   void _set(VoidCallback f) {
     if (mounted) setState(f);
   }
 
-  void _loadPalette(String? cover, String? maker) {
-    if (_palFor == cover && _pal != null) return;
-    _palFor = cover;
-    _pal = Accent.forMaker(maker);
-    paletteFor(context.romm, cover, maker).then((p) {
-      if (mounted && _palFor == cover) setState(() => _pal = p);
-    });
+  Future<void> _sync() async {
+    final s = context.romm;
+    final user = s.user;
+    if (user == null) return;
+    _set(() => _syncing = true);
+    try {
+      await s.client!.refreshAchievements(user.id);
+      s.setUser(await s.client!.me());
+    } catch (e) {
+      _set(() => _toast = "Couldn't sync achievements: $e");
+    }
+    _set(() => _syncing = false);
+  }
+
+  Future<void> _confirmDelete(Rom rom) async {
+    final q = context.downloads;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => CcDialog(
+        kicker: rom.name,
+        title: 'Delete from device?',
+        body: Text("Removes the files this app downloaded for ${rom.name}. Your RomM library isn't affected.",
+            style: CcType.body(12, color: Cc.dim)),
+        actions: [
+          CcButton('Cancel', () => Navigator.pop(ctx, false), height: 38, fontSize: 10),
+          CcButton('Delete', () => Navigator.pop(ctx, true), kind: CcButtonKind.accent, height: 38, fontSize: 10),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    final done = await q.deleteLocal(rom.id);
+    if (!done) _set(() => _toast = "Couldn't delete every file");
   }
 
   @override
@@ -115,10 +141,10 @@ class _GameScreenState extends State<GameScreen> {
     return RommBuilder(builder: (context) {
       final r = _details[_selectedId];
       if (r == null) {
-        return Scaffold(
-          appBar: AppBar(),
-          body: _error != null
-              ? EmptyState(_error!, action: 'Back', onAction: () => Navigator.of(context).pop())
+        return PushedFrame(
+          active: ShellTab.library,
+          child: _error != null
+              ? EmptyState(_error!, title: "Couldn't load this game", action: 'Back', onAction: () => Navigator.of(context).pop())
               : const Loading(),
         );
       }
@@ -129,111 +155,31 @@ class _GameScreenState extends State<GameScreen> {
       }
       final versions = _allIds.map((id) => _details[id]).whereType<Rom>().toList()..sort(GameKeys.compareVersions);
       final console = s.consoleForPlatform(r.platformId);
-      final cover = s.coverFor(r);
-      _loadPalette(cover, console?.maker);
-      final pal = _pal!;
-      final own = s.ownership([r, ...versions.where((v) => v.id != r.id)], console?.id);
-      final wide = isWide(context);
-      final view = _GameView(
+      final v = _View(
         state: this,
         rom: r,
         versions: versions,
         console: console,
-        cover: cover,
-        pal: pal,
-        own: own,
+        cover: s.coverFor(r),
+        own: s.ownership([r, ...versions.where((x) => x.id != r.id)], console?.id),
         props: _props ?? r.user,
       );
-
-      final backdrop = Stack(fit: StackFit.expand, children: [
-        GridBackground(palette: pal),
-        BlurredArt(cover, sigma: 30, opacity: 0.6),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: wide ? Alignment.centerRight : Alignment.topCenter,
-              end: wide ? Alignment.centerLeft : Alignment.bottomCenter,
-              colors: [
-                Colors.black.withValues(alpha: 0.10),
-                Colors.black.withValues(alpha: 0.45),
-                Colors.black.withValues(alpha: 0.78),
-              ],
-            ),
-          ),
-        ),
-      ]);
-
-      final Widget content;
-      if (wide) {
-        // Console-style game hub: info and actions left, details right.
-        content = SafeArea(
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(
-              flex: 44,
-              child: ListView(padding: const EdgeInsets.only(bottom: 24), children: [
-                const Align(alignment: Alignment.centerLeft, child: BackButton()),
-                Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: view.titleBlock(context, true)),
-                ...view.actions(context),
-                ...view.versionPicker(context),
-              ]),
-            ),
-            Expanded(
-              flex: 56,
-              child: ListView(padding: const EdgeInsets.fromLTRB(0, 8, 8, 24), children: [
-                ...view.tracking(context),
-                ...view.achievements(context),
-                ...view.about(context),
-              ]),
-            ),
-          ]),
-        );
-      } else {
-        content = ListView(padding: const EdgeInsets.only(bottom: 32), children: [
-          SafeArea(
-            bottom: false,
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const BackButton(),
-              Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: view.titleBlock(context, false)),
-            ]),
-          ),
-          ...view.actions(context),
-          ...view.versionPicker(context),
-          ...view.tracking(context),
-          ...view.achievements(context),
-          ...view.about(context),
-        ]);
-      }
-
-      return Theme(
-        data: Theme.of(context).copyWith(
-          colorScheme: Theme.of(context).colorScheme.copyWith(primary: pal.primary, onPrimary: pal.onPrimary),
-          chipTheme: Theme.of(context).chipTheme.copyWith(
-                selectedColor: pal.primary.withValues(alpha: 0.85),
-                secondaryLabelStyle: TextStyle(color: pal.onPrimary),
-                checkmarkColor: pal.onPrimary,
-              ),
-          sliderTheme: SliderThemeData(
-            thumbColor: pal.primary,
-            activeTrackColor: pal.primary.withValues(alpha: 0.75),
-            inactiveTrackColor: Cc.line,
-          ),
-          textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: pal.primary)),
-        ),
-        child: Scaffold(body: Stack(fit: StackFit.expand, children: [backdrop, content])),
+      return PushedFrame(
+        active: ShellTab.library,
+        child: isWide(context) ? v.desktop(context) : v.mobile(context),
       );
     });
   }
 }
 
-/// The sections of the game page, shared by the narrow and wide layouts.
-class _GameView {
-  _GameView({
+/// The game page's sections, laid out once for desktop and once for mobile.
+class _View {
+  _View({
     required this.state,
     required this.rom,
     required this.versions,
     required this.console,
     required this.cover,
-    required this.pal,
     required this.own,
     required this.props,
   });
@@ -243,400 +189,601 @@ class _GameView {
   final List<Rom> versions;
   final Console? console;
   final String? cover;
-  final Accent pal;
   final Ownership own;
   final RomUserProps props;
 
   void _update(Map<String, Object?> change, RomUserProps local, {bool lastPlayed = false}) =>
       state._update(rom, change, local, lastPlayed: lastPlayed);
 
-  Widget _header(BuildContext context, String t) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 24, 16, 10),
-        child: Text(t, style: Theme.of(context).textTheme.titleLarge),
-      );
+  String get _shortName => console?.shortName ?? rom.platformName;
+  String get _byline =>
+      [...rom.developers.take(1), if (rom.releaseYear != null) '${rom.releaseYear}'].join(' · ');
+  int get _versionIndex => math.max(0, versions.indexWhere((x) => x.id == rom.id));
 
-  Widget _label(BuildContext context, String t) => Padding(
-        padding: const EdgeInsets.only(bottom: 6),
-        child: Text(t, style: Theme.of(context).textTheme.labelLarge?.copyWith(color: Cc.dim)),
-      );
+  List<(String, String)> get _shields => [
+        if (rom.regions.isNotEmpty) (rom.regions.first, 'Region'),
+        (formatBytes(rom.sizeBytes), 'Size'),
+        if (rom.score != null) ('${rom.score}', 'Score') else if (rom.files.length > 1) ('${rom.files.length}', 'Files'),
+      ];
 
-  Widget titleBlock(BuildContext context, bool compact) {
-    final t = Theme.of(context).textTheme;
-    // Long names step down a size so the title block stays compact next to the cover.
-    final titleStyle = rom.name.length > 60
-        ? t.titleMedium
-        : (compact || rom.name.length > 24)
-            ? t.titleLarge
-            : t.headlineMedium;
-    return Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-      SizedBox(
-        width: compact ? 104 : 128,
-        child: AspectRatio(
-          aspectRatio: 3 / 4,
-          child: ClipRRect(borderRadius: tileRadius, child: Cover(cover, rom.name, pal.primary)),
+  // ------------------------------------------------------------------ desktop
+
+  Widget desktop(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final w = size.width;
+    final h = size.height.clamp(760.0, 960.0);
+    final colLeft = w * 0.51;
+    final artW = (w * 0.18).clamp(220.0, 300.0);
+    final artH = artW * 4 / 3;
+    final infoLeft = (w * 0.133).clamp(60.0, 260.0);
+    final infoW = math.min(520.0, colLeft - infoLeft - 60);
+    final railLeft = colLeft + artW + 80;
+
+    final hero = SizedBox(
+      height: h,
+      child: Stack(clipBehavior: Clip.hardEdge, children: [
+        Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: RadialGradient(
+                center: const Alignment(0.6, -0.4),
+                radius: 1.0,
+                colors: [Color.lerp(Cc.bg, Cc.glowTop, 0.8)!, Cc.bg],
+              ),
+            ),
+          ),
         ),
-      ),
-      const SizedBox(width: 16),
-      Expanded(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            if (console != null) ...[ConsoleIcon(console!, size: 20), const SizedBox(width: 6)],
-            Flexible(
-              child: Text(rom.platformName,
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: t.labelMedium?.copyWith(color: Cc.dim)),
+        Positioned.fill(child: GuideLines(xs: const [0.139, 0.694], ys: const [262], height: h)),
+        // Accent column holding the box art.
+        Positioned(left: colLeft, top: 0, width: artW - 40, height: h, child: ColoredBox(color: Cc.accent)),
+        Positioned(
+          left: colLeft - 20,
+          top: 250,
+          width: artW,
+          height: artH,
+          child: Container(
+            decoration: BoxDecoration(
+              border: Border.all(color: Cc.fgA(0.12)),
+              boxShadow: const [BoxShadow(color: Color(0x99000000), blurRadius: 60, offset: Offset(0, 30))],
+            ),
+            child: CoverArt(cover, title: rom.name),
+          ),
+        ),
+        // Info and actions.
+        Positioned(left: infoLeft, top: 216, child: CodeLabel('ROM ${rom.id} ▾')),
+        Positioned(
+          left: infoLeft + 72,
+          top: 236,
+          width: infoW,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              const TargetDot(),
+              const SizedBox(width: 14),
+              Flexible(
+                child: Text(_shortName.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: CcType.display(48)),
+              ),
+            ]),
+            Padding(
+              padding: const EdgeInsets.only(left: 30, top: 30),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                if (_byline.isNotEmpty) Text(_byline.toUpperCase(), style: CcType.kicker(13, color: Cc.fg)),
+                const SizedBox(height: 8),
+                Text(rom.name.toUpperCase(),
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: CcType.display(rom.name.length > 40 ? 24 : 32)),
+                const SizedBox(height: 12),
+                Container(width: 200, height: 2, color: Cc.accent),
+                ..._summary(context, lines: 4),
+                const SizedBox(height: 22),
+                Row(children: [for (final (a, b) in _shields) Padding(padding: const EdgeInsets.only(right: 12), child: Shield(a, b))]),
+                const SizedBox(height: 28),
+                _actions(context, mobile: false),
+              ]),
             ),
           ]),
-          Text(rom.name, maxLines: 3, overflow: TextOverflow.ellipsis, style: titleStyle),
-          const SizedBox(height: 4),
-          Text([if (rom.releaseYear != null) '${rom.releaseYear}', ...rom.developers.take(1)].join(' · '),
-              maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall?.copyWith(color: Cc.dim)),
-          const SizedBox(height: 8),
-          Wrap(spacing: 6, runSpacing: 6, children: [
-            Pill(formatBytes(rom.sizeBytes)),
-            for (final reg in rom.regions.take(2)) Pill(reg),
-            if (own.exact) Pill('On device', color: pal.primary, textColor: pal.onPrimary),
-          ]),
-        ]),
+        ),
+        Positioned(left: railLeft, top: 300, width: math.max(190.0, w - railLeft - 40), child: _versionSide(context)),
+      ]),
+    );
+
+    final w2 = w - infoLeft * 2;
+    return ListView(padding: EdgeInsets.zero, children: [
+      hero,
+      const SizedBox(height: 20),
+      const SectionRule('Tracking & achievements'),
+      const SizedBox(height: 40),
+      Padding(
+        padding: EdgeInsets.symmetric(horizontal: infoLeft),
+        child: w2 >= 900
+            ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(flex: 49, child: _tracking(context, mobile: false)),
+                const SizedBox(width: 60),
+                Expanded(flex: 51, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _achievements(context, mobile: false))),
+              ])
+            : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                _tracking(context, mobile: false),
+                const SizedBox(height: 40),
+                ..._achievements(context, mobile: false),
+              ]),
       ),
+      ..._about(context, infoLeft, mobile: false),
+      const SizedBox(height: 120),
     ]);
   }
 
-  List<Widget> actions(BuildContext context) {
-    final s = context.romm;
-    final q = context.downloads;
-    final job = q.activeFor(rom.id);
-    final t = Theme.of(context).textTheme;
-    final c = console;
-    Widget main;
-    if (c == null) {
-      main = const Text("This console isn't one of the supported download targets.", style: TextStyle(color: Cc.warn));
-    } else if (job != null) {
-      main = Row(children: [
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(job.total > 0 ? '${job.phase} · ${formatBytes(job.done)} of ${formatBytes(job.total)}' : job.phase,
-                style: t.labelLarge),
-            const SizedBox(height: 6),
-            ProgressBar(job.progress, color: pal.primary),
-          ]),
+  Widget _versionSide(BuildContext context) {
+    if (versions.length > 1) {
+      return Align(
+        alignment: Alignment.topLeft,
+        child: VersionRail(
+          title: 'Versions · ${versions.length}',
+          labels: [for (final x in versions) versionLabel(x)],
+          index: _versionIndex,
+          onChanged: (i) => state._set(() => state._selectedId = versions[i].id),
+          footer: '${rom.fsName} · ${formatBytes(rom.sizeBytes)}',
         ),
-        IconButton(tooltip: 'Cancel', icon: const Icon(Icons.close), onPressed: () => q.cancel(rom.id)),
-      ]);
-    } else if (own.exact) {
-      main = Row(children: [
-        const Expanded(child: XbSecondaryButton('Installed', null, icon: Icons.check_circle)),
-        const SizedBox(width: 10),
-        XbSecondaryButton('Re-download', () => downloadRom(context, rom, c.id), icon: Icons.refresh),
-        if (s.store.installedFor(rom.id) != null)
-          IconButton(
-            tooltip: 'Delete from device',
-            icon: const Icon(Icons.delete, color: Cc.dim),
-            onPressed: () => _confirmDelete(context),
-          ),
-      ]);
-    } else {
-      main = XbButton(
-        versions.length > 1 ? 'Download this version' : 'Download',
-        () => downloadRom(context, rom, c.id),
-        icon: Icons.download,
-        color: pal.primary,
-        contentColor: pal.onPrimary,
-        expand: true,
       );
     }
-    final toast = state._toast;
-    return [
-      Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          main,
-          // Cross-console and other-version ownership hints.
-          if (!own.exact && own.here) ...[
-            const SizedBox(height: 10),
-            const _Note('Another version of this game is already on this device.'),
-          ],
-          if (own.elsewhere.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            _Note('Already on this device for '
-                '${own.elsewhere.map((id) => s.consoleById(id)?.shortName ?? id).join(', ')}.'),
-          ],
-          if (c != null) ...[
-            const SizedBox(height: 10),
-            Text('Saves to ${s.folderFor(c)}${s.unzipFor(c) ? ' · unzips archives' : ''}',
-                style: t.bodySmall?.copyWith(color: Cc.faint)),
-          ],
-          const SizedBox(height: 10),
-          XbSecondaryButton('Mark as played now', () {
-            _update({'now_playing': true}, props.copyWith(nowPlaying: true), lastPlayed: true);
-            state._set(() => state._toast = 'Marked as played');
-          }, icon: Icons.play_arrow, expand: true),
-          if (toast != null) ...[
-            const SizedBox(height: 10),
-            Text(toast,
-                style: t.bodySmall?.copyWith(color: toast.startsWith("Couldn't") ? Cc.error : pal.primary)),
-          ],
+    return Align(
+      alignment: Alignment.topLeft,
+      child: SizedBox(
+        width: 200,
+        child: Column(children: [
+          Text('FILE', style: CcType.kicker(8, color: Cc.dim)),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            decoration: BoxDecoration(border: Border.symmetric(horizontal: BorderSide(color: Cc.accent))),
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(versionLabel(rom).toUpperCase(), style: CcType.kicker(19, color: Cc.fg, weight: FontWeight.w800)),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text('${rom.fsName} · ${formatBytes(rom.sizeBytes)}',
+              textAlign: TextAlign.center, style: CcType.body(10.5, color: Cc.mute)),
         ]),
       ),
-    ];
-  }
-
-  Future<void> _confirmDelete(BuildContext context) async {
-    final q = context.downloads;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete from device?'),
-        content: Text("Removes the files this app downloaded for ${rom.name}. Your RomM library isn't affected."),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel', style: TextStyle(color: Cc.dim))),
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete', style: TextStyle(color: Cc.error))),
-        ],
-      ),
     );
-    if (ok != true) return;
-    final done = await q.deleteLocal(rom.id);
-    if (!done) state._set(() => state._toast = "Couldn't delete every file");
   }
 
-  List<Widget> versionPicker(BuildContext context) {
-    if (versions.length <= 1) return const [];
-    final s = context.romm;
-    final names = s.index.namesIn(console?.id);
-    final t = Theme.of(context).textTheme;
-    return [
-      _header(context, 'Versions (${versions.length})'),
-      for (final v in versions)
-        Plate(
-          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
-          padding: const EdgeInsets.all(12),
-          strength: v.id == rom.id ? 1.8 : 1,
-          selected: v.id == rom.id,
-          onTap: () => state._set(() => state._selectedId = v.id),
-          child: Row(children: [
-            Icon(v.id == rom.id ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                color: v.id == rom.id ? Colors.white : Cc.faint),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(v.fsName, maxLines: 2, overflow: TextOverflow.ellipsis, style: t.bodyMedium),
-                Text(
-                  [
-                    if (v.regions.isNotEmpty) v.regions.join(', '),
-                    formatBytes(v.sizeBytes),
-                    if (v.multiFile) '${v.files.length} files',
-                  ].join(' · '),
-                  style: t.labelSmall?.copyWith(color: Cc.dim),
+  // ------------------------------------------------------------------ mobile
+
+  Widget mobile(BuildContext context) {
+    final w = MediaQuery.sizeOf(context).width;
+    final top = MediaQuery.paddingOf(context).top;
+    final heroH = 400.0 + top;
+    final artW = (w * 0.46).clamp(150.0, 220.0);
+    return ListView(
+      padding: EdgeInsets.only(bottom: PushedFrame.mobileBottom + MediaQuery.paddingOf(context).bottom),
+      children: [
+        SizedBox(
+          height: heroH,
+          child: Stack(clipBehavior: Clip.hardEdge, children: [
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: const Alignment(-0.4, -0.4),
+                    colors: [Color.lerp(Cc.bg, Cc.glowTop, 0.8)!, Cc.bg],
+                  ),
+                ),
+              ),
+            ),
+            Positioned(left: w * 0.605, top: 0, right: 0, height: heroH, child: ColoredBox(color: Cc.accent)),
+            Positioned(left: 0, right: 0, top: top + 140, height: 1, child: ColoredBox(color: Cc.lineFaint)),
+            Positioned(
+              right: w * 0.067,
+              top: top + 74,
+              width: artW,
+              height: artW * 4 / 3,
+              child: Container(
+                decoration: BoxDecoration(
+                  border: Border.all(color: Cc.fgA(0.12)),
+                  boxShadow: const [BoxShadow(color: Color(0x99000000), blurRadius: 50, offset: Offset(0, 24))],
+                ),
+                child: CoverArt(cover, title: rom.name),
+              ),
+            ),
+            Positioned(left: 20, top: top + 108, child: CodeLabel('ROM ${rom.id} ▾')),
+            Positioned(
+              left: 18,
+              top: top + 126,
+              width: w * 0.42,
+              child: Row(children: [
+                const TargetDot(size: 14),
+                const SizedBox(width: 10),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(_shortName.toUpperCase(), style: CcType.display(34)),
+                  ),
                 ),
               ]),
             ),
-            if (s.store.isInstalled(v, names)) StatusTag('ON DEVICE', color: pal.primary),
+            Positioned(
+              left: 20,
+              top: top + 190,
+              width: w * 0.42,
+              child: Wrap(spacing: 8, runSpacing: 8, children: [
+                for (final (a, b) in _shields.take(2)) Shield(a, b, width: 44),
+              ]),
+            ),
           ]),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (_byline.isNotEmpty) Text(_byline.toUpperCase(), style: CcType.kicker(10, color: Cc.fg)),
+            const SizedBox(height: 6),
+            Text(rom.name.toUpperCase(), style: CcType.display(rom.name.length > 30 ? 21 : 26)),
+            const SizedBox(height: 10),
+            Container(width: 140, height: 2, color: Cc.accent),
+            ..._summary(context, lines: 3),
+            if (versions.length > 1) ...[
+              const SizedBox(height: 18),
+              Text('VERSIONS · ${versions.length}', style: CcType.kicker(7.5, color: Cc.dim)),
+              const SizedBox(height: 4),
+              UnderlineTabs<int>(
+                size: 11,
+                items: [for (final x in versions) TabItem(x.id, versionLabel(x))],
+                selected: rom.id,
+                onSelected: (id) => state._set(() => state._selectedId = id),
+              ),
+            ],
+            const SizedBox(height: 18),
+            _actions(context, mobile: true),
+          ]),
+        ),
+        const SizedBox(height: 36),
+        const SectionRule('Tracking', size: 11.5),
+        const SizedBox(height: 24),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 18), child: _tracking(context, mobile: true)),
+        const SizedBox(height: 36),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _achievements(context, mobile: true)),
+        ),
+        ..._about(context, 18, mobile: true),
+      ],
+    );
+  }
+
+  // ------------------------------------------------------------------ shared sections
+
+  List<Widget> _summary(BuildContext context, {required int lines}) {
+    final summary = rom.summary?.trim();
+    if (summary == null || summary.isEmpty) return const [];
+    final long = summary.length > lines * 70;
+    final open = state._readMore;
+    return [
+      const SizedBox(height: 16),
+      Text(summary,
+          maxLines: open ? null : lines,
+          overflow: open ? null : TextOverflow.ellipsis,
+          style: CcType.body(12.5)),
+      if (long)
+        TextButton(
+          style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 36)),
+          onPressed: () => state._set(() => state._readMore = !open),
+          child: Text(open ? 'SHOW LESS' : 'READ MORE', style: CcType.label(10.5, color: Cc.accent)),
         ),
     ];
   }
 
-  List<Widget> tracking(BuildContext context) {
-    return [
-      _header(context, 'Game tracking'),
-      Plate(
-        margin: const EdgeInsets.symmetric(horizontal: 16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            FilterChip(
-              label: const Text('Now playing'),
-              selected: props.nowPlaying,
-              onSelected: (_) =>
-                  _update({'now_playing': !props.nowPlaying}, props.copyWith(nowPlaying: !props.nowPlaying)),
-            ),
-            FilterChip(
-              avatar: Icon(props.backlogged ? Icons.bookmark : Icons.bookmark_border, size: 18),
-              showCheckmark: false,
-              label: const Text('Backlog'),
-              selected: props.backlogged,
-              onSelected: (_) =>
-                  _update({'backlogged': !props.backlogged}, props.copyWith(backlogged: !props.backlogged)),
-            ),
-          ]),
-          const SizedBox(height: 14),
-          _label(context, 'Status'),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final st in PlayStatus.values)
-              ChoiceChip(
-                label: Text(st.label),
-                selected: props.status == st,
-                onSelected: (_) {
-                  final next = props.status == st ? null : st;
-                  _update({'status': next?.api}, props.copyWith(status: () => next));
-                },
+  Widget _actions(BuildContext context, {required bool mobile}) {
+    final s = context.romm;
+    final q = context.downloads;
+    final job = q.activeFor(rom.id);
+    final c = console;
+    final bh = mobile ? 46.0 : 42.0;
+    final fs = mobile ? 10.0 : 10.5;
+
+    final markPlayed = CcButton(mobile ? 'Mark played' : 'Mark as played', () {
+      _update({'now_playing': true}, props.copyWith(nowPlaying: true), lastPlayed: true);
+      state._set(() => state._toast = 'Marked as played');
+    }, height: bh, fontSize: fs, expand: mobile);
+
+    Widget main;
+    if (c == null) {
+      main = Text("This console isn't one of the supported download targets.", style: CcType.body(12, color: Cc.warn));
+    } else if (job != null) {
+      main = Plate(
+        edge: true,
+        padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(
+                (job.total > 0 ? '${job.phase} · ${formatBytes(job.done)} of ${formatBytes(job.total)}' : job.phase)
+                    .toUpperCase(),
+                style: CcType.kicker(8, color: Cc.fg),
               ),
-          ]),
-          const SizedBox(height: 14),
-          _label(context, 'Your rating'),
-          _StarRating(props.rating, (v) => _update({'rating': v}, props.copyWith(rating: v))),
-          const SizedBox(height: 14),
-          _CommitSlider('Difficulty', props.difficulty, 10, (v) => '$v / 10',
-              (v) => _update({'difficulty': v}, props.copyWith(difficulty: v))),
-          _CommitSlider('Completion', props.completion, 100, (v) => '$v%',
-              (v) => _update({'completion': v}, props.copyWith(completion: v))),
+              const SizedBox(height: 6),
+              TrackLine(job.progress),
+            ]),
+          ),
+          const SizedBox(width: 10),
+          CcIconBox(Icons.close, () => q.cancel(rom.id), tooltip: 'Cancel download', size: 34),
         ]),
-      ),
+      );
+    } else if (own.exact) {
+      final installed = s.store.installedFor(rom.id) != null;
+      main = Wrap(spacing: 10, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        CcButton('On device', null, icon: Icons.check, height: bh, fontSize: fs),
+        CcButton('Re-download', () => downloadRom(context, rom, c.id), height: bh, fontSize: fs),
+        if (installed)
+          CcIconBox(Icons.delete_outline, () => state._confirmDelete(rom), tooltip: 'Delete from device', size: bh),
+      ]);
+    } else {
+      final get = CcButton(
+        versions.length > 1 && !mobile ? 'Download this version' : 'Download',
+        () => downloadRom(context, rom, c.id),
+        kind: CcButtonKind.accent,
+        height: bh,
+        fontSize: fs,
+        expand: mobile,
+      );
+      main = mobile
+          ? Row(children: [Expanded(child: get), const SizedBox(width: 10), Expanded(child: markPlayed)])
+          : Row(children: [get, const SizedBox(width: 10), markPlayed]);
+    }
+
+    final notes = <String>[
+      if (mobile) formatBytes(rom.sizeBytes),
+      if (c != null) 'saves to ${s.folderFor(c)}',
+      if (c != null && s.unzipFor(c)) 'unzips archives',
+      if (!own.exact && own.here) 'another version is already on this device',
+      if (own.elsewhere.isNotEmpty)
+        'already on this device for ${own.elsewhere.map((id) => s.consoleById(id)?.shortName ?? id).join(', ')}',
     ];
+    final note = notes.join(' · ');
+    final toast = state._toast;
+    final showsMark = c != null && job == null && !own.exact;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      main,
+      if (!showsMark) ...[const SizedBox(height: 10), markPlayed],
+      if (note.isNotEmpty) ...[
+        const SizedBox(height: 12),
+        Text(note[0].toUpperCase() + note.substring(1), style: CcType.body(mobile ? 10.5 : 11, color: Cc.mute)),
+      ],
+      if (toast != null) ...[
+        const SizedBox(height: 8),
+        Text(toast, style: CcType.body(11.5, color: toast.startsWith("Couldn't") ? Cc.error : Cc.accent)),
+      ],
+    ]);
   }
 
-  List<Widget> achievements(BuildContext context) {
+  Widget _tracking(BuildContext context, {required bool mobile}) {
+    final statusRow = mobile
+        ? Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final st in PlayStatus.values)
+              InkWell(
+                onTap: () => _setStatus(st),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                  decoration: BoxDecoration(
+                    color: props.status == st ? Cc.accent : Colors.transparent,
+                    border: Border.all(color: props.status == st ? Cc.accent : Cc.fgA(0.2)),
+                  ),
+                  child: Text(st.label.toUpperCase(),
+                      style: CcType.label(9.5, color: props.status == st ? Cc.onAccent : Cc.fg)),
+                ),
+              ),
+          ])
+        : Wrap(spacing: 18, runSpacing: 10, children: [
+            for (final st in PlayStatus.values)
+              InkWell(
+                onTap: () => _setStatus(st),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: IntrinsicWidth(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Text(st.label.toUpperCase(),
+                          style: CcType.label(11, color: props.status == st ? Cc.fg : Cc.mute)),
+                      const SizedBox(height: 6),
+                      Container(height: 2, color: props.status == st ? Cc.accent : Colors.transparent),
+                    ]),
+                  ),
+                ),
+              ),
+          ]);
+
+    final difficulty = TrackSlider(
+      label: 'Difficulty',
+      value: props.difficulty,
+      max: 10,
+      format: (v) => '$v / 10',
+      onCommit: (v) => _update({'difficulty': v}, props.copyWith(difficulty: v)),
+    );
+    final completion = TrackSlider(
+      label: 'Completion',
+      value: props.completion,
+      max: 100,
+      format: (v) => '$v%',
+      onCommit: (v) => _update({'completion': v}, props.copyWith(completion: v)),
+    );
+    final bh = mobile ? 40.0 : 34.0;
+    return Plate(
+      padding: EdgeInsets.all(mobile ? 16 : 24),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          _flex(
+            mobile,
+            CcButton('Now playing', () => _update({'now_playing': !props.nowPlaying}, props.copyWith(nowPlaying: !props.nowPlaying)),
+                selected: props.nowPlaying, height: bh, fontSize: 10, expand: mobile),
+          ),
+          const SizedBox(width: 10),
+          _flex(
+            mobile,
+            CcButton('Backlog', () => _update({'backlogged': !props.backlogged}, props.copyWith(backlogged: !props.backlogged)),
+                selected: props.backlogged,
+                icon: props.backlogged ? Icons.bookmark : Icons.bookmark_border,
+                height: bh,
+                fontSize: 10,
+                expand: mobile),
+          ),
+        ]),
+        SizedBox(height: mobile ? 16 : 22),
+        Text('STATUS', style: CcType.kicker(mobile ? 7.5 : 8, color: Cc.dim)),
+        const SizedBox(height: 8),
+        statusRow,
+        SizedBox(height: mobile ? 14 : 22),
+        if (mobile) ...[completion, const SizedBox(height: 10), difficulty]
+        else Row(children: [Expanded(child: difficulty), const SizedBox(width: 40), Expanded(child: completion)]),
+        SizedBox(height: mobile ? 14 : 20),
+        Row(children: [
+          Text('YOUR RATING', style: CcType.kicker(8, color: Cc.dim)),
+          const SizedBox(width: 6),
+          _Stars(props.rating, (v) => _update({'rating': v}, props.copyWith(rating: v))),
+        ]),
+      ]),
+    );
+  }
+
+  Widget _flex(bool expand, Widget child) => expand ? Expanded(child: child) : child;
+
+  void _setStatus(PlayStatus st) {
+    final next = props.status == st ? null : st;
+    _update({'status': next?.api}, props.copyWith(status: () => next));
+  }
+
+  List<Widget> _achievements(BuildContext context, {required bool mobile}) {
     final s = context.romm;
     final user = s.user;
     final progress = user?.raProgress.where((p) => p.romRaId != null && p.romRaId == rom.raId).firstOrNull;
-    final t = Theme.of(context).textTheme;
-    final out = <Widget>[
-      Row(children: [
-        Expanded(child: _header(context, 'Achievements')),
-        if (user?.raUsername != null && rom.raId != null)
-          Padding(
-            padding: const EdgeInsets.only(right: 8, top: 12),
-            child: TextButton.icon(
-              icon: const Icon(Icons.refresh, size: 18),
-              label: Text(state._syncing ? 'Syncing…' : 'Sync'),
-              onPressed: state._syncing
-                  ? null
-                  : () async {
-                      state._set(() => state._syncing = true);
-                      try {
-                        await s.client!.refreshAchievements(user!.id);
-                        s.setUser(await s.client!.me());
-                      } catch (e) {
-                        state._set(() => state._toast = "Couldn't sync achievements: $e");
-                      }
-                      state._set(() => state._syncing = false);
-                    },
-            ),
-          ),
-      ]),
-    ];
+    final canSync = user?.raUsername != null && rom.raId != null;
+    final sync = canSync
+        ? CcButton(state._syncing ? 'Syncing…' : 'Sync', state._syncing ? null : state._sync, height: 32, fontSize: 10)
+        : null;
     if (rom.achievements.isEmpty) {
-      out.add(Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Text(
+      return [
+        Row(children: [
+          Expanded(child: Text('ACHIEVEMENTS', style: CcType.label(12, color: Cc.fg))),
+          if (sync != null) sync,
+        ]),
+        const SizedBox(height: 10),
+        Text(
           rom.raId == null
               ? "RomM hasn't matched this game to RetroAchievements."
               : 'No achievements listed for this game.',
-          style: const TextStyle(color: Cc.dim),
+          style: CcType.body(12),
         ),
-      ));
-      return out;
+      ];
     }
-    final earnedList = rom.achievements.where((a) => progress?.earned.containsKey(a.badgeId) == true).toList();
-    final pts = earnedList.fold<int>(0, (a, x) => a + x.points);
+    final earned = rom.achievements.where((a) => progress?.earned.containsKey(a.badgeId) == true).toList();
+    final pts = earned.fold<int>(0, (a, x) => a + x.points);
     final allPts = rom.achievements.fold<int>(0, (a, x) => a + x.points);
     final n = rom.achievements.length;
-    out.add(Plate(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Expanded(
+    final pct = earned.length * 100 ~/ n;
+    return [
+      Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+        Text('$pct%', style: CcType.display(mobile ? 40 : 54)),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 6),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('${earnedList.length} of $n unlocked', style: t.titleMedium),
-              Text('$pts / $allPts points', style: t.bodySmall?.copyWith(color: Cc.dim)),
+              Text('${earned.length} OF $n UNLOCKED', style: CcType.label(mobile ? 10.5 : 12, color: Cc.fg)),
+              Text('$pts / $allPts points · RetroAchievements', style: CcType.body(mobile ? 10 : 11, color: Cc.dim)),
             ]),
           ),
-          Text('${earnedList.length * 100 ~/ n}%', style: t.titleLarge?.copyWith(color: pal.primary)),
-        ]),
-        const SizedBox(height: 10),
-        LinearProgressIndicator(
-          value: earnedList.length / n,
-          minHeight: 6,
-          borderRadius: BorderRadius.circular(3),
-          color: pal.primary,
-          backgroundColor: Cc.line,
         ),
-        if (user?.raUsername == null) ...[
-          const SizedBox(height: 10),
-          Text('Link your RetroAchievements username in Profile to track unlocks.',
-              style: t.bodySmall?.copyWith(color: Cc.warn)),
-        ],
+        if (sync != null) Padding(padding: const EdgeInsets.only(bottom: 6), child: sync),
       ]),
-    ));
-    for (final a in rom.achievements) {
-      out.add(_AchievementRow(a, progress?.earned[a.badgeId], progress?.hardcore.contains(a.badgeId) == true, pal));
-    }
-    return out;
+      const SizedBox(height: 12),
+      TrackLine(earned.length / n, dot: true, height: 12),
+      if (user?.raUsername == null) ...[
+        const SizedBox(height: 10),
+        Text('Link your RetroAchievements username in Profile to track unlocks.', style: CcType.body(11.5, color: Cc.warn)),
+      ],
+      const SizedBox(height: 18),
+      for (final a in rom.achievements)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: _AchievementRow(a, progress?.earned[a.badgeId], progress?.hardcore.contains(a.badgeId) == true, mobile: mobile),
+        ),
+    ];
   }
 
-  List<Widget> about(BuildContext context) {
+  List<Widget> _about(BuildContext context, double side, {required bool mobile}) {
     final s = context.romm;
-    final t = Theme.of(context).textTheme;
-    final summary = rom.summary;
-    return [
-      if ((summary != null && summary.trim().isNotEmpty) || rom.genres.isNotEmpty) ...[
-        _header(context, 'About'),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (rom.genres.isNotEmpty) ...[
-              Wrap(spacing: 6, runSpacing: 6, children: [for (final g in rom.genres) Pill(g)]),
-              const SizedBox(height: 10),
-            ],
-            if (summary != null) Text(summary, style: t.bodyMedium?.copyWith(color: Cc.dim)),
-          ]),
-        ),
-      ],
-      if (rom.screenshots.isNotEmpty) ...[
-        _header(context, 'Screenshots'),
+    final hasGenres = rom.genres.isNotEmpty;
+    final out = <Widget>[];
+    if (hasGenres || rom.screenshots.isNotEmpty || rom.files.length > 1) {
+      out.addAll([
+        SizedBox(height: mobile ? 36 : 60),
+        SectionRule('About', size: mobile ? 11.5 : 13),
+        SizedBox(height: mobile ? 20 : 34),
+      ]);
+    }
+    if (hasGenres) {
+      out.add(Padding(
+        padding: EdgeInsets.symmetric(horizontal: side),
+        child: Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final g in rom.genres)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(border: Border.all(color: Cc.fgA(0.2))),
+              child: Text(g.toUpperCase(), style: CcType.label(9.5, color: Cc.fg)),
+            ),
+        ]),
+      ));
+    }
+    if (rom.screenshots.isNotEmpty) {
+      final h = mobile ? 140.0 : 200.0;
+      out.addAll([
+        const SizedBox(height: 24),
         SizedBox(
-          height: 140,
+          height: h,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: EdgeInsets.symmetric(horizontal: side),
             itemCount: rom.screenshots.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 10),
-            itemBuilder: (_, i) => ClipRRect(
-              borderRadius: tileRadius,
+            separatorBuilder: (_, _) => const SizedBox(width: 12),
+            itemBuilder: (_, i) => Container(
+              decoration: BoxDecoration(border: Border.all(color: Cc.lineFaint)),
               child: AspectRatio(
                 aspectRatio: 16 / 10,
-                child: RommImage(s.client?.resolveAsset(rom.screenshots[i]),
-                    placeholder: Container(color: Cc.raised)),
+                child: RommImage(s.client?.resolveAsset(rom.screenshots[i]), placeholder: ColoredBox(color: Cc.raised)),
               ),
             ),
           ),
         ),
-      ],
-      if (rom.files.length > 1) ...[
-        _header(context, 'Files (${rom.files.length})'),
+      ]);
+    }
+    if (rom.files.length > 1) {
+      out.addAll([
+        const SizedBox(height: 28),
+        Padding(padding: EdgeInsets.symmetric(horizontal: side), child: BlockHeader('Files · ${rom.files.length}')),
+        const SizedBox(height: 10),
         for (final f in rom.files)
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            padding: EdgeInsets.fromLTRB(side, 4, side, 4),
             child: Row(children: [
-              Expanded(child: Text(f.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall)),
-              Text(formatBytes(f.size), style: t.bodySmall?.copyWith(color: Cc.dim)),
+              Expanded(child: Text(f.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: CcType.body(11.5, color: Cc.text))),
+              const SizedBox(width: 12),
+              Text(formatBytes(f.size), style: CcType.body(11.5, color: Cc.dim)),
             ]),
           ),
-      ],
-    ];
+      ]);
+    }
+    return out;
   }
 }
 
-class _Note extends StatelessWidget {
-  const _Note(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Plate(
-        padding: const EdgeInsets.all(10),
-        child: SizedBox(width: double.infinity, child: Text(text, style: Theme.of(context).textTheme.bodySmall)),
-      );
-}
-
-/// Five stars mapped onto RomM's 0–10 scale (each half star = 1).
-class _StarRating extends StatelessWidget {
-  const _StarRating(this.value, this.onChanged);
+/// Five accent stars mapped onto RomM's 0–10 scale (each half star = 1).
+class _Stars extends StatelessWidget {
+  const _Stars(this.value, this.onChanged);
   final int value;
   final ValueChanged<int> onChanged;
 
   @override
-  Widget build(BuildContext context) => Row(children: [
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
         for (var i = 1; i <= 5; i++)
           () {
             final full = value >= i * 2;
@@ -644,123 +791,50 @@ class _StarRating extends StatelessWidget {
             return IconButton(
               tooltip: 'Rate $i',
               visualDensity: VisualDensity.compact,
-              icon: Icon(
-                full
-                    ? Icons.star
-                    : half
-                        ? Icons.star_half
-                        : Icons.star_border,
-                color: Cc.warn,
-              ),
-              onPressed: () => onChanged(full
-                  ? i * 2 - 1
-                  : half
-                      ? (i - 1) * 2
-                      : i * 2),
+              icon: Icon(full ? Icons.star : half ? Icons.star_half : Icons.star_border, size: 18, color: Cc.accent),
+              onPressed: () => onChanged(full ? i * 2 - 1 : half ? (i - 1) * 2 : i * 2),
             );
           }(),
-        if (value > 0)
-          Padding(
-            padding: const EdgeInsets.only(left: 8),
-            child: Text('${value / 2}', style: const TextStyle(color: Cc.dim)),
-          ),
+        if (value > 0) Text('${value / 2}', style: CcType.body(11, color: Cc.dim)),
       ]);
 }
 
-/// Slider that only calls the server once the thumb is released.
-class _CommitSlider extends StatefulWidget {
-  const _CommitSlider(this.label, this.value, this.max, this.format, this.onCommit);
-  final String label;
-  final int value;
-  final int max;
-  final String Function(int) format;
-  final ValueChanged<int> onCommit;
-
-  @override
-  State<_CommitSlider> createState() => _CommitSliderState();
-}
-
-class _CommitSliderState extends State<_CommitSlider> {
-  late double _local = widget.value.toDouble();
-
-  @override
-  void didUpdateWidget(_CommitSlider old) {
-    super.didUpdateWidget(old);
-    if (old.value != widget.value) _local = widget.value.toDouble();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        Text(widget.label, style: t.labelLarge?.copyWith(color: Cc.dim)),
-        const Spacer(),
-        Text(widget.format(_local.round()), style: t.labelLarge),
-      ]),
-      Slider(
-        value: _local,
-        max: widget.max.toDouble(),
-        divisions: widget.max <= 10 ? widget.max : null,
-        onChanged: (v) => setState(() => _local = v),
-        onChangeEnd: (v) {
-          if (v.round() != widget.value) widget.onCommit(v.round());
-        },
-      ),
-    ]);
-  }
-}
-
 class _AchievementRow extends StatelessWidget {
-  const _AchievementRow(this.a, this.earnedDate, this.hardcore, this.pal);
+  const _AchievementRow(this.a, this.earnedDate, this.hardcore, {required this.mobile});
   final Achievement a;
   final String? earnedDate;
   final bool hardcore;
-  final Accent pal;
+  final bool mobile;
 
   @override
   Widget build(BuildContext context) {
     final s = context.romm;
     final unlocked = earnedDate != null;
     final img = s.client?.resolveAsset(unlocked ? a.badgeUrl : (a.badgeLockedUrl ?? a.badgeUrl));
-    final t = Theme.of(context).textTheme;
+    final badge = mobile ? 36.0 : 42.0;
+    final sub = unlocked
+        ? 'Unlocked ${earnedDate!.length > 10 ? earnedDate!.substring(0, 10) : earnedDate}${hardcore ? ' · Hardcore' : ''}'
+        : 'Locked${a.description.isEmpty ? '' : ': ${a.description}'}';
     return Plate(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+      edge: unlocked,
       padding: const EdgeInsets.all(10),
       child: Row(children: [
-        SizedBox.square(
-          dimension: 52,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: Stack(fit: StackFit.expand, children: [
-              Container(color: Cc.line),
-              if (img != null) RommImage(img, grayscale: !unlocked),
-              if (!unlocked)
-                const Align(
-                  alignment: Alignment.bottomRight,
-                  child: Padding(padding: EdgeInsets.all(2), child: Icon(Icons.lock, size: 16, color: Cc.dim)),
-                ),
-            ]),
-          ),
+        Container(
+          width: badge,
+          height: badge,
+          decoration: BoxDecoration(color: Cc.raised, border: Border.all(color: Cc.fgA(0.12))),
+          child: img == null ? null : RommImage(img, grayscale: !unlocked),
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: 14),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(a.title, style: t.titleSmall?.copyWith(color: unlocked ? Cc.text : Cc.dim)),
-            Text(a.description,
-                maxLines: 2, overflow: TextOverflow.ellipsis, style: t.bodySmall?.copyWith(color: Cc.dim)),
-            if (unlocked)
-              Text(
-                'Unlocked ${earnedDate!.length > 10 ? earnedDate!.substring(0, 10) : earnedDate}'
-                '${hardcore ? ' · Hardcore' : ''}',
-                style: t.labelSmall?.copyWith(color: pal.primary),
-              ),
+            Text(a.title.toUpperCase(), style: CcType.label(mobile ? 10.5 : 11.5, color: unlocked ? Cc.fg : Cc.dim)),
+            const SizedBox(height: 2),
+            Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: CcType.body(mobile ? 10 : 11, color: Cc.dim)),
           ]),
         ),
         const SizedBox(width: 12),
-        Text('${a.points} pts',
-            style: t.labelMedium?.copyWith(
-                fontWeight: FontWeight.bold, color: unlocked ? pal.primary : Cc.faint)),
+        Text('${a.points} PTS', style: CcType.label(mobile ? 10 : 11, color: unlocked ? Cc.accent : Cc.faint)),
       ]),
     );
   }

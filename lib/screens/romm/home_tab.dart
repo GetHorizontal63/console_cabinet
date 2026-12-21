@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -6,10 +7,10 @@ import '../../models/catalog.dart';
 import '../../romm/featured.dart';
 import '../../romm/game_keys.dart';
 import '../../romm/romm_models.dart';
+import '../../ui/cc_widgets.dart';
 import '../../ui/romm_actions.dart';
 import '../../ui/romm_widgets.dart';
 import '../../ui/theme.dart';
-import 'featured_section.dart';
 
 class _HomeData {
   const _HomeData({this.jumpBack = const [], this.recent = const [], this.rows = const []});
@@ -18,11 +19,10 @@ class _HomeData {
   final List<(Console, List<GameGroup>)> rows;
 }
 
-/// Home: featured games, jump back in, recently added, and a row per console.
-/// Ported from romm_to_esde_downloader's HomeScreen.
+/// Home: a hero for the featured game, Jump back in as a focus carousel,
+/// recently added, and a row per console.
 class HomeTab extends StatefulWidget {
-  const HomeTab({super.key, required this.onProfile, required this.onConnect});
-  final VoidCallback onProfile;
+  const HomeTab({super.key, required this.onConnect});
   final VoidCallback onConnect;
 
   @override
@@ -32,11 +32,27 @@ class HomeTab extends StatefulWidget {
 class _HomeTabState extends State<HomeTab> {
   _HomeData _data = const _HomeData();
   List<FeaturedGame> _featured = const [];
+  int _f = 0;
+  Timer? _advance;
   bool _loading = true;
   String? _error;
   String? _refreshError;
   String? _loadedFor;
   int _gen = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _advance = Timer.periodic(const Duration(seconds: 8), (_) {
+      if (mounted && _featured.length > 1) setState(() => _f = (_f + 1) % _featured.length);
+    });
+  }
+
+  @override
+  void dispose() {
+    _advance?.cancel();
+    super.dispose();
+  }
 
   String _keyFor() {
     final s = context.romm;
@@ -78,11 +94,17 @@ class _HomeTabState extends State<HomeTab> {
     }
     // Featured is loaded separately so it never delays the rest of Home.
     unawaited(FeaturedLoader.load(api, s.enabledPlatformIds).then((f) {
-      if (mounted && gen == _gen) setState(() => _featured = f);
+      if (mounted && gen == _gen) {
+        setState(() {
+          _featured = f;
+          _f = 0;
+        });
+      }
     }).catchError((_) {}));
 
     try {
-      Future<List<Rom>> safe(Future<RomPage> f) => f.then((p) => p.items.where(s.shown).toList()).catchError((_) => <Rom>[]);
+      Future<List<Rom>> safe(Future<RomPage> f) =>
+          f.then((p) => p.items.where(s.shown).toList()).catchError((_) => <Rom>[]);
       final jump = safe(api.roms(limit: 12, orderBy: 'last_played', orderDir: 'desc', extra: {'last_played': true}));
       final recent = safe(api.roms(limit: 24, orderBy: 'id', orderDir: 'desc'));
       final anyGames = s.platforms.any((p) => p.romCount > 0);
@@ -113,301 +135,586 @@ class _HomeTabState extends State<HomeTab> {
     if (mounted) setState(() => _refreshError = err == null ? null : '$err');
   }
 
+  /// The game in the hero: the current featured pick, else the latest played or added.
+  (GameGroup, FeaturedGame?)? get _heroGame {
+    if (_featured.isNotEmpty) {
+      final f = _featured[_f.clamp(0, _featured.length - 1)];
+      return (f.group, f);
+    }
+    if (_data.jumpBack.isNotEmpty) return (_data.jumpBack.first, null);
+    if (_data.recent.isNotEmpty) return (_data.recent.first, null);
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     return RommBuilder(builder: (context) {
       final s = context.romm;
+      final wide = isWide(context);
       if (!s.connected) {
-        return EmptyState(
-          'Connect to your own RomM server to browse your library and download games into ES-DE style folders.',
-          icon: Icons.dns_outlined,
-          action: 'Connect to RomM',
-          onAction: widget.onConnect,
+        return Padding(
+          padding: EdgeInsets.only(top: wide ? 80 : MediaQuery.paddingOf(context).top),
+          child: EmptyState(
+            'Connect to your own RomM server to browse your library and download games into ES-DE style folders.',
+            title: 'Connect your library',
+            action: 'Connect to RomM',
+            onAction: widget.onConnect,
+          ),
         );
       }
       _maybeLoad();
-      final wide = isWide(context);
-      final tileWidth = wide ? 132.0 : 120.0;
-      final user = s.user;
       final err = _refreshError ?? (s.libraryVersion == 0 ? s.sessionError : null) ?? _error;
-      final screenH = MediaQuery.sizeOf(context).height;
-      final t = Theme.of(context).textTheme;
+      final carousel = _data.jumpBack.isNotEmpty ? _data.jumpBack : _data.recent;
+      final carouselTitle = _data.jumpBack.isNotEmpty ? 'Jump back in' : 'Recently added';
+      final bottom = MediaQuery.paddingOf(context).bottom;
+      final pad = wide ? 0.0 : 18.0;
 
       final children = <Widget>[
-        if (!wide)
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Cc.crimson.withValues(alpha: 0.12), Colors.transparent],
-              ),
-            ),
-            child: SafeArea(
-              bottom: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 4, 8),
-                child: Row(children: [
-                  GestureDetector(
-                      onTap: widget.onProfile, child: Avatar(user?.username ?? '?', s.avatarUrl())),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(user?.username ?? 'Not connected',
-                          maxLines: 1, overflow: TextOverflow.ellipsis, style: t.titleMedium),
-                      Text(achievementsLabel(user?.totalEarned ?? 0),
-                          maxLines: 1, style: t.labelMedium?.copyWith(color: Cc.dim)),
-                    ]),
-                  ),
-                  if (s.refreshing)
-                    const Padding(
-                      padding: EdgeInsets.all(12),
-                      child: SizedBox.square(
-                          dimension: 24, child: CircularProgressIndicator(strokeWidth: 2, color: Cc.crimson)),
-                    )
-                  else
-                    IconButton(tooltip: 'Refresh library', icon: const Icon(Icons.refresh), onPressed: _refresh),
-                  IconButton(tooltip: 'Search', icon: const Icon(Icons.search), onPressed: () => openSearch(context)),
-                ]),
-              ),
-            ),
-          ),
-        if (err != null)
-          Container(
-            margin: const EdgeInsets.all(16),
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: Cc.error.withValues(alpha: 0.15), borderRadius: tileRadius),
-            child: Text(err, style: const TextStyle(color: Cc.error)),
-          ),
-        if (!wide && _featured.isNotEmpty) ...[
-          const SectionHeader('Featured'),
-          FeaturedPager(_featured, height: 210, onOpen: (f) => openGame(context, f.group)),
-        ],
-        if (wide && (_featured.isNotEmpty || _data.jumpBack.isNotEmpty || _data.recent.isNotEmpty))
-          _dashboard((screenH * 0.5).clamp(150.0, 320.0)),
-        if (!wide && _data.jumpBack.isNotEmpty) ...[
-          const SectionHeader('Jump back in'),
-          SizedBox(
-            height: 300 * 0.56,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              itemCount: _data.jumpBack.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 12),
-              itemBuilder: (_, i) => _HeroCard(_data.jumpBack[i], 300),
+        wide ? _heroDesktop(context) : _heroMobile(context),
+        if (err != null) Padding(padding: EdgeInsets.fromLTRB(wide ? 100 : 18, 24, wide ? 100 : 18, 0), child: _ErrorLine(err)),
+        if (carousel.isNotEmpty) ...[
+          SizedBox(height: wide ? 60 : 30),
+          SectionRule(carouselTitle, size: wide ? 13 : 11.5),
+          SizedBox(height: wide ? 40 : 24),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: pad),
+            child: FocusCarousel<GameGroup>(
+              items: carousel,
+              mobile: !wide,
+              onOpen: (g) => openGame(context, g),
+              card: (context, g, centre) => _CarouselCard(g, big: wide),
             ),
           ),
         ],
-        if (!wide && _data.recent.isNotEmpty) ...[
-          const SectionHeader('Recently added'),
-          RomRow(_data.recent, tileWidth: tileWidth),
-        ],
-        for (final (c, groups) in _data.rows) ...[
-          SectionHeader(c.name,
-              action: 'See all', onAction: () => openConsole(context, c), leading: ConsoleIcon(c)),
-          RomRow(groups, tileWidth: tileWidth, consoleId: c.id),
-        ],
-        if (_loading && _data.rows.isEmpty) const Loading(height: 240),
+        if (_data.jumpBack.isNotEmpty && _data.recent.isNotEmpty)
+          _PosterRow(title: 'Recently added', kicker: '${_data.recent.length} games', groups: _data.recent, mobile: !wide),
+        for (final (c, groups) in _data.rows)
+          _PosterRow(
+            title: c.shortName,
+            kicker: '${c.maker} · ${s.platformFor(c)?.romCount ?? groups.length} games',
+            groups: groups,
+            consoleId: c.id,
+            mobile: !wide,
+            onSeeAll: () => openConsole(context, c),
+          ),
+        if (_loading && _data.rows.isEmpty) const Padding(padding: EdgeInsets.only(top: 40), child: Loading(height: 80)),
         if (!_loading && _data.rows.isEmpty && _data.recent.isEmpty && _error == null)
-          const Padding(
-            padding: EdgeInsets.all(16),
-            child: Text('No games found for the supported consoles on this server.',
-                style: TextStyle(color: Cc.dim)),
+          Padding(
+            padding: const EdgeInsets.only(top: 40),
+            child: EmptyState('No games found for the supported consoles on this server.',
+                action: 'Refresh library', onAction: _refresh),
           ),
-        const SizedBox(height: 24),
+        SizedBox(height: (wide ? 100 : 40) + bottom),
       ];
 
       return RefreshIndicator(
         onRefresh: _refresh,
-        child: ListView(physics: const AlwaysScrollableScrollPhysics(), children: children),
+        color: Cc.accent,
+        backgroundColor: Cc.ink,
+        child: ListView(padding: EdgeInsets.zero, physics: const AlwaysScrollableScrollPhysics(), children: children),
       );
     });
   }
 
-  /// Console-dashboard row: featured cards lead, then jump-back-in / recent tiles.
-  Widget _dashboard(double h) {
-    final seen = <String>{};
-    final dash = [..._data.jumpBack, ..._data.recent].where((g) => seen.add(g.key)).take(14).toList();
-    final items = <Widget>[
-      for (final f in _featured)
-        FeaturedCard(f, width: h * 1.9, height: h, onTap: () => openGame(context, f.group)),
-      for (final g in dash)
-        () {
-          final first = _featured.isEmpty && g.key == dash.first.key;
-          return _DashTile(
-            g,
-            width: first ? h * 1.78 : h,
-            height: h,
-            label: first ? (_data.jumpBack.isNotEmpty ? 'Jump back in' : 'Recently added') : null,
-          );
-        }(),
-    ];
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: SizedBox(
-        height: h,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          itemCount: items.length,
-          separatorBuilder: (_, _) => const SizedBox(width: 10),
-          itemBuilder: (_, i) => items[i],
+  // ------------------------------------------------------------------ hero
+
+  Widget _heroDesktop(BuildContext context) {
+    final s = context.romm;
+    final size = MediaQuery.sizeOf(context);
+    final w = size.width;
+    final h = size.height.clamp(640.0, 940.0);
+    final hero = _heroGame;
+    final rom = hero?.$1.primary;
+    final cover = rom == null ? null : s.coverFor(rom);
+    final colW = (w * 0.35).clamp(380.0, 620.0);
+    final f = hero?.$2;
+
+    return SizedBox(
+      height: h,
+      child: Stack(clipBehavior: Clip.hardEdge, children: [
+        // Greyscale art full-bleed behind everything.
+        Positioned.fill(child: BlurredArt(cover, sigma: 26, opacity: Cc.dark ? 0.32 : 0.22, grey: true)),
+        Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: RadialGradient(
+                center: const Alignment(0, -0.4),
+                radius: 1.0,
+                colors: [Cc.glowTop.withValues(alpha: 0.35), Cc.bg.withValues(alpha: 0.6), Cc.bg],
+                stops: const [0, 0.5, 1],
+              ),
+            ),
+          ),
         ),
-      ),
+        Positioned.fill(child: GuideLines(xs: const [0.18, 0.82], ys: [h * 0.33], height: h)),
+        // The portrait column: the game in full colour, fading into the page.
+        Positioned(
+          left: (w - colW) / 2,
+          top: 0,
+          width: colW,
+          height: h,
+          child: Stack(fit: StackFit.expand, children: [
+            const PortraitColumn(borders: true),
+            if (cover != null)
+              FadeDown(
+                from: 0.3,
+                child: Padding(
+                  padding: EdgeInsets.only(bottom: h * 0.3),
+                  child: CoverArt(cover, alignment: Alignment.topCenter),
+                ),
+              ),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Cc.bg.withValues(alpha: 0), Cc.bg.withValues(alpha: 0), Cc.bg],
+                  stops: const [0, 0.5, 0.95],
+                ),
+              ),
+            ),
+          ]),
+        ),
+        if (f != null) Positioned(left: 60, top: h * 0.38, child: _FeaturedPager(_featured, _f, (i) => setState(() => _f = i))),
+        if (rom != null)
+          Positioned(
+            right: 0,
+            top: h * 0.33 - 16,
+            child: Row(children: [
+              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Text('PLATFORM:', style: CcType.label(11, color: Cc.accent)),
+                Text(rom.platformName, style: CcType.body(12, color: Cc.fg)),
+              ]),
+              const SizedBox(width: 10),
+              const RingDot(size: 12),
+              Container(width: (w * 0.18).clamp(120.0, 320.0), height: 1, color: Cc.fgA(0.25)),
+            ]),
+          ),
+        if (hero != null)
+          Positioned(
+            left: 0,
+            right: 0,
+            top: h * 0.64,
+            child: Column(children: [
+              Text([rom!.platformName, if (rom.releaseYear != null) '${rom.releaseYear}'].join(' · ').toUpperCase(),
+                  textAlign: TextAlign.center, style: CcType.kicker(15, color: Cc.fg)),
+              const SizedBox(height: 10),
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: w * 0.14),
+                child: Text(rom.name.toUpperCase(),
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: CcType.display(math.min(60, w * 0.04))),
+              ),
+              const SizedBox(height: 28),
+              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                CcButton('View game', () => openGame(context, hero.$1), kind: CcButtonKind.inverse),
+                const SizedBox(width: 12),
+                _GetButton(hero.$1),
+              ]),
+            ]),
+          )
+        else if (_loading)
+          Positioned(left: 0, right: 0, top: h * 0.64, child: const Loading(height: 60)),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 26,
+          child: Center(child: Icon(Icons.keyboard_double_arrow_down, size: 20, color: Cc.fg)),
+        ),
+        const Positioned(left: 40, bottom: 26, child: CodeLabel('CC-HOME 01 ▾')),
+        Positioned(
+          right: 40,
+          bottom: 16,
+          child: CcIconBox(Icons.refresh, _refresh, tooltip: 'Refresh library', busy: s.refreshing),
+        ),
+      ]),
+    );
+  }
+
+  Widget _heroMobile(BuildContext context) {
+    final s = context.romm;
+    final w = MediaQuery.sizeOf(context).width;
+    final top = MediaQuery.paddingOf(context).top;
+    final h = 580.0 + top;
+    final hero = _heroGame;
+    final rom = hero?.$1.primary;
+    final cover = rom == null ? null : s.coverFor(rom);
+    final colW = w * 0.59;
+
+    return SizedBox(
+      height: h,
+      child: Stack(clipBehavior: Clip.hardEdge, children: [
+        Positioned.fill(child: BlurredArt(cover, sigma: 22, opacity: Cc.dark ? 0.3 : 0.2, grey: true)),
+        Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: RadialGradient(
+                center: const Alignment(0, -0.4),
+                colors: [Cc.glowTop.withValues(alpha: 0.3), Cc.bg.withValues(alpha: 0.7), Cc.bg],
+                stops: const [0, 0.6, 1],
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          left: (w - colW) / 2,
+          top: 0,
+          width: colW,
+          height: h,
+          child: Stack(fit: StackFit.expand, children: [
+            const PortraitColumn(borders: true),
+            if (cover != null)
+              FadeDown(
+                from: 0.3,
+                child: Padding(
+                  padding: EdgeInsets.only(top: top + 64, bottom: h * 0.32),
+                  child: CoverArt(cover, alignment: Alignment.topCenter),
+                ),
+              ),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Cc.bg.withValues(alpha: 0), Cc.bg],
+                  stops: const [0.5, 0.95],
+                ),
+              ),
+            ),
+          ]),
+        ),
+        Positioned(left: 0, right: 0, top: top + 64, height: 1, child: ColoredBox(color: Cc.lineFaint)),
+        // Top bar.
+        Positioned(
+          left: 18,
+          right: 12,
+          top: top,
+          height: 64,
+          child: Row(children: [
+            const CcLogo(compact: true),
+            const Spacer(),
+            CcIconBox(Icons.refresh, _refresh, tooltip: 'Refresh library', size: 44, busy: s.refreshing),
+            const SizedBox(width: 10),
+            CcIconBox(Icons.search, () => openSearch(context), tooltip: 'Search all games', size: 44),
+          ]),
+        ),
+        if (hero?.$2 != null)
+          Positioned(
+            left: 18,
+            top: top + 94,
+            child: _FeaturedPager(_featured, _f, (i) => setState(() => _f = i), compact: true),
+          ),
+        if (hero != null)
+          Positioned(
+            left: 16,
+            right: 16,
+            bottom: 14,
+            child: Column(children: [
+              Text([rom!.platformName, if (rom.releaseYear != null) '${rom.releaseYear}'].join(' · ').toUpperCase(),
+                  textAlign: TextAlign.center, style: CcType.kicker(10, color: Cc.fg)),
+              const SizedBox(height: 8),
+              Text(rom.name.toUpperCase(),
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: CcType.display(rom.name.length > 28 ? 24 : 30)),
+              const SizedBox(height: 20),
+              Row(children: [
+                Expanded(
+                  child: CcButton('View game', () => openGame(context, hero.$1),
+                      kind: CcButtonKind.inverse, height: 44, fontSize: 10, expand: true),
+                ),
+                const SizedBox(width: 10),
+                Expanded(child: _GetButton(hero.$1, height: 44, expand: true)),
+              ]),
+            ]),
+          )
+        else if (_loading)
+          const Positioned(left: 0, right: 0, bottom: 60, child: Loading(height: 40)),
+      ]),
     );
   }
 }
 
-/// A horizontal row of game tiles.
-class RomRow extends StatelessWidget {
-  const RomRow(this.groups, {super.key, this.tileWidth = 120, this.consoleId});
-  final List<GameGroup> groups;
-  final double tileWidth;
-  final String? consoleId;
+/// Dots, an accent rule and the featured pick's label: the concept's pager.
+class _FeaturedPager extends StatelessWidget {
+  const _FeaturedPager(this.items, this.index, this.onPick, {this.compact = false});
+  final List<FeaturedGame> items;
+  final int index;
+  final ValueChanged<int> onPick;
+  final bool compact;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-        height: tileWidth * 4 / 3,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          itemCount: groups.length,
-          separatorBuilder: (_, _) => const SizedBox(width: 12),
-          itemBuilder: (_, i) => GroupTile(
-            groups[i],
-            consoleId: consoleId,
-            width: tileWidth,
-            onTap: () => openGame(context, groups[i]),
-          ),
-        ),
-      );
+  Widget build(BuildContext context) {
+    final f = items[index.clamp(0, items.length - 1)];
+    final shown = math.min(items.length, 6);
+    // Keep the current dot in view when there are more picks than dots.
+    final start = (index - shown + 1).clamp(0, math.max(0, items.length - shown));
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Column(children: [
+          for (var i = start; i < start + shown; i++)
+            Semantics(
+              button: true,
+              label: 'Featured ${i + 1}',
+              child: InkWell(
+                onTap: () => onPick(i),
+                child: SizedBox.square(
+                  dimension: compact ? 18 : 26,
+                  child: Center(
+                    child: i == index
+                        ? TargetDot(size: compact ? 12 : 14)
+                        : Container(
+                            width: compact ? 6 : 8,
+                            height: compact ? 6 : 8,
+                            decoration: BoxDecoration(shape: BoxShape.circle, color: Cc.faint),
+                          ),
+                  ),
+                ),
+              ),
+            ),
+        ]),
+      ),
+      SizedBox(width: compact ? 12 : 16),
+      Container(width: 2, height: compact ? 56 : 78, color: Cc.accent),
+      SizedBox(width: compact ? 12 : 16),
+      SizedBox(
+        width: compact ? 160 : 240,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(f.label.toUpperCase(), style: CcType.display(compact ? 17 : 26)),
+          SizedBox(height: compact ? 4 : 8),
+          Text(f.detail, style: CcType.body(compact ? 10.5 : 12)),
+        ]),
+      ),
+    ]);
+  }
 }
 
-/// Large dashboard tile (wide Home): cover filling the tile, title on a gradient.
-class _DashTile extends StatelessWidget {
-  const _DashTile(this.g, {required this.width, required this.height, this.label});
+/// The main action for a game: Download, its progress, or On device.
+class _GetButton extends StatelessWidget {
+  const _GetButton(this.g, {this.height = 42, this.expand = false});
   final GameGroup g;
-  final double width;
   final double height;
-  final String? label;
+  final bool expand;
 
   @override
   Widget build(BuildContext context) {
     final s = context.romm;
     final rom = g.primary;
     final console = s.consoleForPlatform(rom.platformId);
-    final tag = ownershipTag(s.ownership(g.versions, console?.id));
+    final fs = height >= 44 ? 10.0 : 10.5;
+    if (console == null) return const SizedBox.shrink();
     final job = activeJob(context.downloads, g.ids);
-    final t = Theme.of(context).textTheme;
-    return SizedBox(
-      width: width,
-      height: height,
-      child: ClipRRect(
-        borderRadius: tileRadius,
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            onTap: () => openGame(context, g),
-            child: Stack(fit: StackFit.expand, children: [
-              Cover(s.coverFor(rom), '', accentFor(console)),
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    stops: [0.5, 1],
-                    colors: [Colors.transparent, Color(0xEB000000)],
-                  ),
-                ),
-              ),
-              if (tag != null) Positioned(left: 8, top: 8, child: tag),
-              Positioned(
-                left: 12,
-                right: 12,
-                bottom: 12,
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  if (label != null) Text(label!.toUpperCase(), style: t.labelSmall?.copyWith(color: Cc.crimson)),
-                  Text(rom.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: (label != null ? t.titleLarge : t.titleSmall)?.copyWith(color: Colors.white)),
-                  Text(g.subtitle(rom.platformName) ?? '',
-                      maxLines: 1, style: t.labelSmall?.copyWith(color: Cc.dim)),
-                  if (job != null) ...[const SizedBox(height: 6), ProgressBar(job.progress)],
-                ]),
-              ),
-            ]),
+    if (job != null) {
+      final p = job.progress;
+      return CcButton(p == null ? job.phase : '${job.phase} ${(p * 100).round()}%', null,
+          height: height, fontSize: fs, expand: expand);
+    }
+    if (s.ownership(g.versions, console.id).here) {
+      return CcButton('On device', null, icon: Icons.check, height: height, fontSize: fs, expand: expand);
+    }
+    return CcButton('Download', () => downloadRom(context, rom, console.id),
+        kind: CcButtonKind.accent, height: height, fontSize: fs, expand: expand);
+  }
+}
+
+/// Art and labels inside a carousel card.
+class _CarouselCard extends StatelessWidget {
+  const _CarouselCard(this.g, {required this.big});
+  final GameGroup g;
+  final bool big;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.romm;
+    final rom = g.primary;
+    final console = s.consoleForPlatform(rom.platformId);
+    final job = activeJob(context.downloads, g.ids);
+    final kicker = [
+      console?.shortName ?? rom.platformName,
+      if (rom.user.completion > 0) '${rom.user.completion}%',
+    ].join(' · ');
+    return Stack(fit: StackFit.expand, children: [
+      CoverArt(s.coverFor(rom), title: rom.name),
+      const DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            stops: [0.45, 1],
+            colors: [Color(0x00000000), Color(0xEB000000)],
           ),
         ),
       ),
+      Positioned(
+        left: 12,
+        right: 12,
+        bottom: big ? 20 : 16,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(kicker.toUpperCase(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: CcType.kicker(big ? 9 : 8, color: Colors.white)),
+          const SizedBox(height: 6),
+          Text(rom.name.toUpperCase(),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: CcType.display(big ? 17 : 15, color: Colors.white)),
+          if (job != null) ...[
+            const SizedBox(height: 8),
+            TrackLine(job.progress, height: 6, base: const Color(0x40FFFFFF)),
+          ],
+        ]),
+      ),
+    ]);
+  }
+}
+
+/// A heading with a ring dot and kicker, then a scrolling row of posters.
+class _PosterRow extends StatefulWidget {
+  const _PosterRow({
+    required this.title,
+    required this.kicker,
+    required this.groups,
+    required this.mobile,
+    this.consoleId,
+    this.onSeeAll,
+  });
+
+  final String title;
+  final String kicker;
+  final List<GameGroup> groups;
+  final bool mobile;
+  final String? consoleId;
+  final VoidCallback? onSeeAll;
+
+  @override
+  State<_PosterRow> createState() => _PosterRowState();
+}
+
+class _PosterRowState extends State<_PosterRow> {
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _page(int dir) {
+    if (!_scroll.hasClients) return;
+    final p = _scroll.position;
+    _scroll.animateTo((p.pixels + dir * p.viewportDimension * 0.8).clamp(0.0, p.maxScrollExtent).toDouble(),
+        duration: const Duration(milliseconds: 350), curve: Curves.easeOutCubic);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final m = widget.mobile;
+    final w = MediaQuery.sizeOf(context).width;
+    final side = m ? 18.0 : (w * 0.07).clamp(40.0, 140.0);
+    final tileW = m ? 104.0 : 162.0;
+    final tileH = tileW * 4 / 3;
+    final list = ListView.separated(
+      controller: _scroll,
+      scrollDirection: Axis.horizontal,
+      padding: EdgeInsets.symmetric(horizontal: m ? side : 0),
+      itemCount: widget.groups.length,
+      separatorBuilder: (_, _) => SizedBox(width: m ? 10 : 16),
+      itemBuilder: (context, i) => SizedBox(
+        width: tileW,
+        child: GroupPoster(
+          widget.groups[i],
+          consoleId: widget.consoleId,
+          platformKicker: widget.consoleId == null,
+          titleSize: m ? 9.5 : 11,
+          onTap: () => openGame(context, widget.groups[i]),
+        ),
+      ),
+    );
+
+    final header = Row(children: [
+      RingDot(size: m ? 10 : 12),
+      SizedBox(width: m ? 10 : 14),
+      Flexible(
+        child: Text(widget.title.toUpperCase(),
+            maxLines: 1, overflow: TextOverflow.ellipsis, style: CcType.display(m ? 17 : 22)),
+      ),
+      SizedBox(width: m ? 10 : 14),
+      Text(widget.kicker.toUpperCase(), style: CcType.kicker(m ? 7.5 : 9, color: Cc.dim)),
+      if (!m) ...[const SizedBox(width: 14), Expanded(child: Container(height: 1, color: Cc.lineFaint))] else const Spacer(),
+      if (widget.onSeeAll != null) ...[
+        SizedBox(width: m ? 4 : 14),
+        m
+            ? TextButton(onPressed: widget.onSeeAll, child: Text('SEE ALL »', style: CcType.label(9.5, color: Cc.fg)))
+            : CcButton('See all', widget.onSeeAll,
+                trailingIcon: Icons.keyboard_double_arrow_right, height: 32, fontSize: 10),
+      ],
+    ]);
+
+    if (m) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 36),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(padding: EdgeInsets.symmetric(horizontal: side), child: header),
+          const SizedBox(height: 6),
+          SizedBox(height: tileH, child: list),
+        ]),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 70),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(padding: EdgeInsets.symmetric(horizontal: side), child: header),
+        const SizedBox(height: 22),
+        SizedBox(
+          height: tileH,
+          child: Row(children: [
+            SizedBox(
+              width: side,
+              child: Center(
+                child: IconButton(
+                  tooltip: 'Scroll left',
+                  onPressed: () => _page(-1),
+                  icon: Icon(Icons.keyboard_double_arrow_left, color: Cc.fg),
+                ),
+              ),
+            ),
+            Expanded(child: list),
+            SizedBox(
+              width: side,
+              child: Center(
+                child: IconButton(
+                  tooltip: 'Scroll right',
+                  onPressed: () => _page(1),
+                  icon: Icon(Icons.keyboard_double_arrow_right, color: Cc.fg),
+                ),
+              ),
+            ),
+          ]),
+        ),
+      ]),
     );
   }
 }
 
-class _HeroCard extends StatelessWidget {
-  const _HeroCard(this.g, this.width);
-  final GameGroup g;
-  final double width;
+/// An error under an accent-red rule.
+class _ErrorLine extends StatelessWidget {
+  const _ErrorLine(this.text);
+  final String text;
 
   @override
-  Widget build(BuildContext context) {
-    final s = context.romm;
-    final rom = g.primary;
-    final console = s.consoleForPlatform(rom.platformId);
-    final own = s.ownership(g.versions, console?.id);
-    final t = Theme.of(context).textTheme;
-    return SizedBox(
-      width: width,
-      height: width * 0.56,
-      child: ClipRRect(
-        borderRadius: tileRadius,
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            onTap: () => openGame(context, g),
-            child: Stack(fit: StackFit.expand, children: [
-              Cover(s.coverFor(rom), rom.name, accentFor(console)),
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Colors.transparent, Color(0xE6000000)],
-                  ),
-                ),
-              ),
-              if (!own.here && own.elsewhere.isNotEmpty)
-                Positioned(left: 8, top: 8, child: OwnedElsewhereBadge(own.elsewhere)),
-              Positioned(
-                left: 12,
-                right: 12,
-                bottom: 12,
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Text(rom.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: t.titleMedium?.copyWith(color: Colors.white)),
-                  const SizedBox(height: 6),
-                  Row(children: [
-                    const Icon(Icons.play_arrow, size: 16, color: Cc.crimson),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(rom.platformName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: t.labelMedium?.copyWith(color: Cc.dim)),
-                    ),
-                    if (rom.user.completion > 0) ...[
-                      const SizedBox(width: 6),
-                      Pill('${rom.user.completion}%', color: Cc.crimson.withValues(alpha: 0.6)),
-                    ],
-                  ]),
-                ]),
-              ),
-            ]),
-          ),
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+        decoration: BoxDecoration(
+          color: Cc.panel,
+          border: Border(left: BorderSide(color: Cc.error, width: 2)),
         ),
-      ),
-    );
-  }
+        child: Text(text, style: CcType.body(12, color: Cc.error)),
+      );
 }

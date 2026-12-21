@@ -2,7 +2,9 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../romm/romm_store.dart';
+import '../../ui/cc_widgets.dart';
 import '../../ui/romm_widgets.dart';
+import '../../ui/shell.dart';
 import '../../ui/theme.dart';
 
 /// Per-console download settings: visibility, folder, archives, RomM platform.
@@ -36,7 +38,7 @@ class _ConsoleSettingsScreenState extends State<ConsoleSettingsScreen> {
     return RommBuilder(builder: (context) {
       final s = context.romm;
       final c = s.consoleById(widget.consoleId);
-      if (c == null) return const Scaffold(body: EmptyState('Unknown console'));
+      if (c == null) return const PushedFrame(active: ShellTab.library, child: EmptyState('Unknown console'));
       final cfg = s.store.console(c.id);
       final esde = s.defaultFolder(c);
       if (!_folderInit) {
@@ -46,7 +48,7 @@ class _ConsoleSettingsScreenState extends State<ConsoleSettingsScreen> {
       final defaultUnzip = c.romm?.unzip ?? false;
       final unzip = s.unzipFor(c);
       final matched = s.platformFor(c);
-      final t = Theme.of(context).textTheme;
+      final wide = isWide(context);
 
       Future<void> pickFolder() async {
         final dir = await FilePicker.getDirectoryPath(dialogTitle: 'Folder for ${c.name} games');
@@ -54,131 +56,186 @@ class _ConsoleSettingsScreenState extends State<ConsoleSettingsScreen> {
         await _save(cfg..customDir = dir);
       }
 
-      return Scaffold(
-        body: ListView(padding: EdgeInsets.zero, children: [
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Cc.crimson.withValues(alpha: 0.16), Colors.transparent],
-              ),
-            ),
-            child: SafeArea(
-              bottom: false,
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const BackButton(),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Text(c.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: c.name.length > 20 ? t.titleLarge : t.headlineMedium),
-                  ),
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 16),
-                    child: Text('Console settings', style: TextStyle(color: Cc.dim)),
-                  ),
-                ]),
-              ),
-            ),
-          ),
-          ToggleRow('Show this console', 'Hide it from Home and Library', cfg.enabled,
-              (v) => _save(cfg..enabled = v)),
-          const SettingsHeader('Download folder'),
-          SettingsCard(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Current: ${s.folderFor(c)}', style: t.titleSmall),
-              const SizedBox(height: 12),
-              if (cfg.customDir == null) ...[
-                Text('Sub-folder inside your ROMs folder', style: t.bodySmall?.copyWith(color: Cc.dim)),
-                const SizedBox(height: 6),
+      final show = SettingBlock(
+        header: 'Visibility',
+        title: 'Show this console',
+        subtitle: 'Hide it from Home and Library',
+        trailing: CcToggle(cfg.enabled, (v) => _save(cfg..enabled = v), label: 'Show this console'),
+      );
+
+      final folder = SettingBlock(
+        header: 'Download folder',
+        title: 'Current folder',
+        subtitle: s.folderFor(c),
+        child: cfg.customDir == null
+            ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 ValueListenableBuilder(
                   valueListenable: _folder,
                   builder: (context, value, _) {
                     final text = value.text.trim();
                     final changed = text != (cfg.folderName ?? esde);
-                    return TextField(
-                      controller: _folder,
+                    return CcField(
+                      'Sub-folder inside your ROMs folder',
+                      _folder,
+                      hint: esde,
                       onChanged: (v) {
                         final clean = v.replaceAll(RegExp(r'[/\\]'), '');
                         if (clean != v) {
-                          _folder.value = TextEditingValue(
-                              text: clean, selection: TextSelection.collapsed(offset: clean.length));
+                          _folder.value =
+                              TextEditingValue(text: clean, selection: TextSelection.collapsed(offset: clean.length));
                         }
                       },
-                      decoration: InputDecoration(
-                        helperText: 'ES-DE default: $esde',
-                        suffixIcon: changed
-                            ? TextButton(
-                                onPressed: () =>
-                                    _save(cfg..folderName = text.isEmpty || text == esde ? null : text),
-                                child: const Text('Save'),
-                              )
-                            : null,
-                      ),
+                      suffix: changed
+                          ? Padding(
+                              padding: const EdgeInsets.only(right: 4),
+                              child: CcButton('Save',
+                                  () => _save(cfg..folderName = text.isEmpty || text == esde ? null : text),
+                                  kind: CcButtonKind.accent, height: 30, fontSize: 9.5),
+                            )
+                          : null,
                     );
                   },
                 ),
-                const SizedBox(height: 8),
-                XbSecondaryButton('Use a different folder', pickFolder, icon: Icons.folder_open),
-              ] else ...[
-                Text('This console uses its own folder: ${cfg.customDir}',
-                    style: t.bodySmall?.copyWith(color: Cc.dim)),
-                const SizedBox(height: 8),
-                Row(children: [
-                  XbSecondaryButton('Change', pickFolder, icon: Icons.folder_open),
-                  const SizedBox(width: 8),
-                  TextButton(onPressed: () => _save(cfg..customDir = null), child: const Text('Use ROMs folder')),
+                const SizedBox(height: 6),
+                Text('ES-DE default: $esde', style: CcType.body(10.5, color: Cc.mute)),
+                const SizedBox(height: 10),
+                Row(children: [CcButton('Use a different folder', pickFolder, icon: Icons.folder_open, height: 36)]),
+              ])
+            : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text('This console uses its own folder.', style: CcType.body(11, color: Cc.dim)),
+                const SizedBox(height: 10),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  CcButton('Change', pickFolder, icon: Icons.folder_open, height: 36),
+                  CcButton('Use ROMs folder', () => _save(cfg..customDir = null), height: 36),
                 ]),
-              ],
-            ]),
+              ]),
+      );
+
+      final archives = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        SettingBlock(
+          header: 'Archives',
+          title: 'Unzip after download',
+          subtitle: 'Extract .zip and .7z files. ${defaultUnzip ? 'On' : 'Off'} by default for ${c.shortName}.',
+          trailing: CcToggle(unzip, (v) => _save(cfg..unzip = v == defaultUnzip ? null : v),
+              label: 'Unzip after download'),
+        ),
+        if (unzip) ...[
+          const SizedBox(height: 8),
+          SettingBlock(
+            title: 'Delete archive after extracting',
+            subtitle: 'Saves space; turn off to keep the original .zip',
+            trailing: CcToggle(cfg.deleteArchiveAfterExtract, (v) => _save(cfg..deleteArchiveAfterExtract = v),
+                label: 'Delete archive after extracting'),
           ),
-          const SettingsHeader('Archives'),
-          ToggleRow(
-            'Unzip after download',
-            'Extract .zip and .7z files. ${defaultUnzip ? 'On' : 'Off'} by default for ${c.shortName}.',
-            unzip,
-            (v) => _save(cfg..unzip = v == defaultUnzip ? null : v),
+          const SizedBox(height: 8),
+          SettingBlock(
+            title: 'Extract into a folder per game',
+            subtitle:
+                'Puts single-file games in $esde/<game name>/ too. Games with several files always get their own folder.',
+            trailing: CcToggle(cfg.extractIntoGameFolder, (v) => _save(cfg..extractIntoGameFolder = v),
+                label: 'Extract into a folder per game'),
           ),
-          if (unzip) ...[
-            ToggleRow('Delete archive after extracting', 'Saves space; turn off to keep the original .zip',
-                cfg.deleteArchiveAfterExtract, (v) => _save(cfg..deleteArchiveAfterExtract = v)),
-            ToggleRow(
-              'Extract into a folder per game',
-              'Puts single-file games in $esde/<game name>/ too. Games with several files always get their own folder.',
-              cfg.extractIntoGameFolder,
-              (v) => _save(cfg..extractIntoGameFolder = v),
-            ),
+        ],
+      ]);
+
+      final platform = SettingBlock(
+        header: 'RomM platform',
+        title: matched == null ? 'Not matched' : matched.name,
+        subtitle: matched == null
+            ? 'No RomM platform matches. Choose one.'
+            : '${matched.slug} · ${matched.romCount} games · '
+                '${cfg.platformIdOverride == null ? 'matched automatically by slug' : 'chosen manually'}',
+        subtitleColor: matched == null ? Cc.warn : null,
+        trailing: PopupMenuButton<int>(
+          tooltip: 'Choose platform',
+          color: Cc.raised,
+          onSelected: (id) => _save(cfg..platformIdOverride = id < 0 ? null : id),
+          itemBuilder: (_) => [
+            PopupMenuItem(value: -1, child: Text('AUTOMATIC', style: CcType.label(11, color: Cc.fg))),
+            const PopupMenuDivider(),
+            for (final p in [...s.platforms]..sort((a, b) => a.name.compareTo(b.name)))
+              PopupMenuItem(value: p.id, child: Text('${p.name} · ${p.romCount}', style: CcType.body(12, color: Cc.fg))),
           ],
-          const SettingsHeader('RomM platform'),
-          SettingsCard(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(
-                  'Matched to: ${matched == null ? 'nothing' : '${matched.name} (${matched.slug}, ${matched.romCount} games)'}',
-                  style: t.titleSmall),
-              Text(cfg.platformIdOverride == null ? 'Matched automatically by slug' : 'Chosen manually',
-                  style: t.bodySmall?.copyWith(color: Cc.dim)),
-              const SizedBox(height: 8),
-              PopupMenuButton<int>(
-                tooltip: 'Choose platform',
-                onSelected: (id) => _save(cfg..platformIdOverride = id < 0 ? null : id),
-                itemBuilder: (_) => [
-                  const PopupMenuItem(value: -1, child: Text('Automatic')),
-                  const PopupMenuDivider(),
-                  for (final p in [...s.platforms]..sort((a, b) => a.name.compareTo(b.name)))
-                    PopupMenuItem(value: p.id, child: Text('${p.name} · ${p.romCount}')),
-                ],
-                child: const IgnorePointer(
-                  child: XbSecondaryButton('Choose platform', null, icon: Icons.arrow_drop_down),
-                ),
-              ),
-            ]),
+          child: IgnorePointer(
+            child: CcButton(wide ? 'Choose platform' : 'Choose', () {}, trailingIcon: Icons.arrow_drop_down, height: 36),
           ),
-          const SizedBox(height: 32),
-        ]),
+        ),
+      );
+
+      if (wide) {
+        final w = MediaQuery.sizeOf(context).width;
+        final left = (w * 0.08).clamp(40.0, 160.0).toDouble();
+        return PushedFrame(
+          active: ShellTab.library,
+          child: ListView(padding: EdgeInsets.fromLTRB(left, 130, 40, 100), children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Expanded(
+                child: PageTitle(c.name.toUpperCase(),
+                    code: '${c.id.toUpperCase()} · CFG ▾', second: 'Console settings', size: c.name.length > 24 ? 38 : 50),
+              ),
+              const SizedBox(width: 20),
+              ConsoleIcon(c, size: 64),
+            ]),
+            const SizedBox(height: 34),
+            LayoutBuilder(builder: (context, box) {
+              final gw = box.maxWidth.clamp(0.0, 1100.0).toDouble();
+              final half = (gw - 24) / 2;
+              return Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                  width: gw,
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    SizedBox(
+                      width: half,
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        show,
+                        const SizedBox(height: 26),
+                        folder,
+                      ]),
+                    ),
+                    const SizedBox(width: 24),
+                    SizedBox(
+                      width: half,
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        archives,
+                        const SizedBox(height: 26),
+                        platform,
+                      ]),
+                    ),
+                  ]),
+                ),
+              );
+            }),
+            const SizedBox(height: 20),
+            CodeLabel('FOLDER · ${s.folderFor(c)}'),
+          ]),
+        );
+      }
+
+      final top = MediaQuery.paddingOf(context).top;
+      return PushedFrame(
+        active: ShellTab.library,
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(18, top + 28, 18, PushedFrame.mobileBottom + MediaQuery.paddingOf(context).bottom),
+          children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Expanded(
+                child: PageTitle(c.name.toUpperCase(),
+                    second: 'Console settings', size: c.name.length > 18 ? 22 : 30),
+              ),
+              const SizedBox(width: 12),
+              ConsoleIcon(c, size: 40),
+            ]),
+            const SizedBox(height: 22),
+            show,
+            const SizedBox(height: 20),
+            folder,
+            const SizedBox(height: 20),
+            archives,
+            const SizedBox(height: 20),
+            platform,
+          ],
+        ),
       );
     });
   }

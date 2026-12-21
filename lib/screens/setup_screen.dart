@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../app_services.dart';
 import '../models/catalog.dart';
+import '../ui/cc_widgets.dart';
+import '../ui/romm_widgets.dart';
+import '../ui/shell.dart';
+import '../ui/theme.dart';
 import '../widgets/task_row.dart';
 import '../widgets/user_file_tile.dart';
 
@@ -81,89 +85,136 @@ class _SetupScreenState extends State<SetupScreen> {
 
   Widget _row(String id, String title, String subtitle) {
     final t = _task(id);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(4, 4, 12, 12),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          CheckboxListTile(
-            value: _chosen.contains(id),
-            onChanged: _running || _ran
-                ? null
-                : (v) => setState(() => v == true ? _chosen.add(id) : _chosen.remove(id)),
-            title: Text(title),
-            subtitle: Text(subtitle),
-            controlAffinity: ListTileControlAffinity.leading,
-            contentPadding: EdgeInsets.zero,
-          ),
-          Padding(
-            padding: const EdgeInsets.only(left: 12),
-            child: TaskStatus(task: t, services: s, refresh: _refresh),
-          ),
-        ]),
+    final on = _chosen.contains(id);
+    final locked = _running || _ran;
+    return Material(
+      color: on ? Cc.accent.withValues(alpha: 0.10) : Cc.panel,
+      shape: Border.all(color: on ? Cc.accent : Cc.line),
+      child: InkWell(
+        onTap: locked ? null : () => setState(() => on ? _chosen.remove(id) : _chosen.add(id)),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              Semantics(checked: on, label: title, child: Opacity(opacity: locked ? 0.5 : 1, child: CcCheck(on))),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title.toUpperCase(), style: CcType.label(11.5, color: Cc.fg)),
+                  const SizedBox(height: 2),
+                  Text(subtitle, style: CcType.body(10.5, color: Cc.mute)),
+                ]),
+              ),
+            ]),
+            TaskStatus(task: t, services: s, refresh: _refresh),
+          ]),
+        ),
       ),
     );
   }
 
+  Widget _action({required bool wide}) => _ran
+      ? CcButton('Done', () => Navigator.of(context).pop(),
+          kind: CcButtonKind.inverse, icon: Icons.check, expand: !wide, height: 46)
+      : CcButton(_running ? 'Working…' : 'Start', _running || _chosen.isEmpty ? null : _run,
+          kind: CcButtonKind.accent,
+          trailingIcon: Icons.keyboard_double_arrow_right,
+          expand: !wide,
+          height: 46);
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final wide = isWide(context);
+    final gap = wide ? 10.0 : 8.0;
     String consolesUsing(Emulator e) => widget.consoles
         .where((c) => c.emulatorIds.contains(e.id))
         .map((c) => c.name)
         .join(', ');
+    final n = widget.consoles.length;
+    final title = 'Set up $n console${n == 1 ? '' : 's'}';
+    final second = widget.consoles.map((c) => c.shortName).join(' · ');
 
-    return Scaffold(
-      appBar: AppBar(title: Text('Set up ${widget.consoles.length} console${widget.consoles.length == 1 ? '' : 's'}')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        Text('Emulators', style: theme.textTheme.titleMedium),
-        const SizedBox(height: 8),
-        for (final e in _emulators)
+    final left = <Widget>[
+      SectionRule('Emulators', size: wide ? 13 : 11),
+      SizedBox(height: gap + 2),
+      for (final e in _emulators)
+        Padding(
+          padding: EdgeInsets.only(bottom: gap),
+          child: _row('emu:${e.id}', e.name + (e.experimental ? ' (experimental)' : ''), consolesUsing(e)),
+        ),
+      if (_firmware.isNotEmpty) ...[
+        SizedBox(height: wide ? 24 : 20),
+        SectionRule('Official firmware', size: wide ? 13 : 11),
+        SizedBox(height: gap + 2),
+        for (final f in _firmware)
           Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: _row('emu:${e.id}', e.name + (e.experimental ? ' (experimental)' : ''), consolesUsing(e)),
+            padding: EdgeInsets.only(bottom: gap),
+            child: _row('fw:${f.id}', f.name, 'From ${f.vendor}: ${f.fileName}'),
           ),
-        if (_firmware.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          Text('Official firmware', style: theme.textTheme.titleMedium),
-          const SizedBox(height: 8),
-          for (final f in _firmware)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: _row('fw:${f.id}', f.name, 'From ${f.vendor}: ${f.fileName}'),
-            ),
-        ],
-        if (_files.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          Text('Files only you can provide', style: theme.textTheme.titleMedium),
-          Text(
-            _ran
-                ? 'Select each file you dumped from your own console.'
-                : 'After setup, select the files you dumped from your own console. '
-                    'Console Cabinet never downloads these.',
-            style: theme.textTheme.bodySmall,
+      ],
+    ];
+
+    final right = <Widget>[
+      if (_files.isNotEmpty) ...[
+        SectionRule('Files only you can provide', size: wide ? 13 : 11),
+        const SizedBox(height: 6),
+        Text(
+          _ran
+              ? 'Select each file you dumped from your own console.'
+              : 'After setup, select the files you dumped from your own console. '
+                  'Console Cabinet never downloads these.',
+          style: CcType.body(11, color: Cc.mute),
+        ),
+        SizedBox(height: gap + 2),
+        for (final f in _files)
+          Padding(
+            padding: EdgeInsets.only(bottom: gap),
+            child: UserFileTile(file: f, services: s),
           ),
-          const SizedBox(height: 8),
-          for (final f in _files)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: UserFileTile(file: f, services: s),
-            ),
+      ],
+    ];
+
+    if (wide) {
+      final w = MediaQuery.sizeOf(context).width;
+      final pad = (w * 0.08).clamp(40.0, 160.0).toDouble();
+      return PushedFrame(
+        active: ShellTab.emulators,
+        child: Stack(children: [
+          Positioned.fill(child: GuideLines(xs: const [0.5], ys: const [250])),
+          Positioned.fill(
+            child: ListView(padding: EdgeInsets.fromLTRB(pad, 130, 40, 100), children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Expanded(child: PageTitle(title, code: 'SETUP ▾', second: second, size: 46)),
+                const SizedBox(width: 20),
+                _action(wide: true),
+              ]),
+              const SizedBox(height: 40),
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: left)),
+                if (right.isNotEmpty) ...[
+                  const SizedBox(width: 40),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: right)),
+                ],
+              ]),
+            ]),
+          ),
+        ]),
+      );
+    }
+
+    final top = MediaQuery.paddingOf(context).top;
+    return PushedFrame(
+      active: ShellTab.emulators,
+      action: _action(wide: false),
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(18, top + 28, 18, PushedFrame.mobileBottom + MediaQuery.paddingOf(context).bottom),
+        children: [
+          PageTitle(title, second: second, size: 28),
+          const SizedBox(height: 24),
+          ...left,
+          if (right.isNotEmpty) ...[const SizedBox(height: 24), ...right],
         ],
-        const SizedBox(height: 80),
-      ]),
-      floatingActionButton: _ran
-          ? FloatingActionButton.extended(
-              onPressed: () => Navigator.of(context).pop(),
-              icon: const Icon(Icons.done),
-              label: const Text('Done'),
-            )
-          : FloatingActionButton.extended(
-              onPressed: _running || _chosen.isEmpty ? null : _run,
-              icon: _running
-                  ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.play_arrow),
-              label: Text(_running ? 'Working…' : 'Start'),
-            ),
+      ),
     );
   }
 }

@@ -1,14 +1,17 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../../romm/romm_client.dart';
 import '../../romm/romm_store.dart';
+import '../../ui/cc_widgets.dart';
 import '../../ui/romm_actions.dart';
 import '../../ui/romm_widgets.dart';
+import '../../ui/shell.dart';
 import '../../ui/theme.dart';
 import 'storage_setup_screen.dart';
 
 /// Sign in to the user's own RomM server. Pops with true on success.
-/// Ported from romm_to_esde_downloader's ConnectScreen.
 class ConnectScreen extends StatefulWidget {
   const ConnectScreen({super.key});
 
@@ -95,124 +98,201 @@ class _ConnectScreenState extends State<ConnectScreen> {
     }
   }
 
+  Widget _signIn({required bool mobile}) => ListenableBuilder(
+        listenable: _url,
+        builder: (_, _) => CcButton(
+          _busy ? 'Connecting…' : 'Sign in',
+          _busy || _url.text.trim().isEmpty ? null : _connect,
+          kind: CcButtonKind.inverse,
+          height: mobile ? 46 : 44,
+          fontSize: mobile ? 10.5 : 11,
+          expand: mobile,
+        ),
+      );
+
+  List<Widget> _form({required bool mobile}) {
+    void submit(String _) {
+      if (!_busy) _connect();
+    }
+
+    final user = CcField('Username', _user, action: TextInputAction.next);
+    final pass = CcField(
+      'Password',
+      _pass,
+      obscure: !_showPass,
+      action: TextInputAction.done,
+      onSubmitted: submit,
+      suffix: IconButton(
+        tooltip: _showPass ? 'Hide password' : 'Show password',
+        icon: Icon(_showPass ? Icons.visibility_off : Icons.visibility, size: 18),
+        onPressed: () => setState(() => _showPass = !_showPass),
+      ),
+    );
+    final keystore = Platform.isAndroid ? 'Android keystore' : 'system keystore';
+    return [
+      CcField('Server address', _url,
+          hint: '192.168.1.20:8080 or https://romm.example.com',
+          keyboardType: TextInputType.url,
+          action: TextInputAction.next),
+      SizedBox(height: mobile ? 14 : 20),
+      UnderlineTabs<AuthMode>(
+        size: mobile ? 10.5 : 11,
+        items: [
+          TabItem(AuthMode.password, mobile ? 'Password' : 'Username & password'),
+          const TabItem(AuthMode.token, 'API token'),
+        ],
+        selected: _mode,
+        onSelected: (m) => setState(() => _mode = m),
+      ),
+      SizedBox(height: mobile ? 14 : 16),
+      if (_mode == AuthMode.password && mobile) ...[user, const SizedBox(height: 12), pass],
+      if (_mode == AuthMode.password && !mobile)
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: user),
+          const SizedBox(width: 12),
+          Expanded(child: pass),
+        ]),
+      if (_mode == AuthMode.token)
+        CcField('API token', _token,
+            obscure: true, hint: 'Create one in RomM → Profile → Client tokens', onSubmitted: submit),
+      SizedBox(height: mobile ? 16 : 18),
+      Row(children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(mobile ? 'ALLOW SELF-SIGNED CERTIFICATE' : 'ALLOW A SELF-SIGNED CERTIFICATE',
+                style: CcType.label(mobile ? 10.5 : 11, color: Cc.fg)),
+            const SizedBox(height: 2),
+            Text(mobile ? 'Only for this server' : 'Only for this server, for HTTPS on your own network',
+                style: CcType.body(mobile ? 10.5 : 11, color: Cc.mute)),
+          ]),
+        ),
+        CcToggle(_trust, (v) => setState(() => _trust = v), label: 'Allow a self-signed certificate'),
+      ]),
+      if (_error != null) ...[
+        const SizedBox(height: 12),
+        Text(_error!, style: CcType.body(12, color: Cc.error)),
+      ],
+      SizedBox(height: mobile ? 12 : 26),
+      if (mobile)
+        Text('Your password or token is stored in the $keystore.', style: CcType.body(10.5, color: Cc.faint))
+      else
+        Row(children: [
+          _signIn(mobile: false),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Text('Your password or token is stored in the $keystore.', style: CcType.body(11, color: Cc.faint)),
+          ),
+        ]),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    InputDecoration deco(String label, IconData icon, [String? hint]) => InputDecoration(
-          labelText: label,
-          prefixIcon: Icon(icon),
-          hintText: hint,
-          hintStyle: const TextStyle(color: Cc.faint),
-        );
-    return Scaffold(
-      appBar: AppBar(),
-      body: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Cc.crimson.withValues(alpha: 0.30), Colors.transparent],
+    final wide = isWide(context);
+    final active = context.romm.connected ? ShellTab.profile : null;
+    if (wide) {
+      final w = MediaQuery.sizeOf(context).width;
+      final panelLeft = (w * 0.18).clamp(40.0, 360.0).toDouble();
+      final formLeft = (w * 0.444) < panelLeft + 280 ? panelLeft + 280 : w * 0.444;
+      return PushedFrame(
+        active: active,
+        child: Stack(children: [
+          Positioned.fill(child: GuideLines(xs: const [0.444, 0.82], ys: const [250])),
+          Positioned(
+            left: panelLeft,
+            top: 0,
+            bottom: 0,
+            width: 220,
+            child: const PortraitColumn(child: Center(child: _ServerGlyph(size: 96))),
           ),
-        ),
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: ListView(padding: const EdgeInsets.all(24), children: [
-              Container(
-                width: 56,
-                height: 56,
-                alignment: Alignment.centerLeft,
-                child: Container(
-                  width: 56,
-                  height: 56,
-                  decoration: BoxDecoration(color: Cc.crimson, borderRadius: BorderRadius.circular(12)),
-                  child: const Icon(Icons.dns, color: Colors.white, size: 30),
-                ),
-              ),
-              const SizedBox(height: 14),
-              Text('Sign in to RomM', style: t.headlineLarge),
-              const SizedBox(height: 8),
-              Text('Connect to your own RomM server by IP address or URL to browse and download your library.',
-                  style: t.bodyMedium?.copyWith(color: Cc.dim)),
-              const SizedBox(height: 18),
-              TextField(
-                controller: _url,
-                keyboardType: TextInputType.url,
-                autocorrect: false,
-                textInputAction: TextInputAction.next,
-                decoration: deco('Server address', Icons.dns, '192.168.1.20:8080 or https://romm.example.com'),
-              ),
-              const SizedBox(height: 14),
-              SegmentedButton<AuthMode>(
-                segments: const [
-                  ButtonSegment(value: AuthMode.password, label: Text('Username & password')),
-                  ButtonSegment(value: AuthMode.token, label: Text('API token')),
-                ],
-                selected: {_mode},
-                onSelectionChanged: (s) => setState(() => _mode = s.first),
-              ),
-              const SizedBox(height: 14),
-              if (_mode == AuthMode.password) ...[
-                TextField(
-                  controller: _user,
-                  autocorrect: false,
-                  textInputAction: TextInputAction.next,
-                  decoration: deco('Username', Icons.person),
-                ),
-                const SizedBox(height: 14),
-                TextField(
-                  controller: _pass,
-                  obscureText: !_showPass,
-                  textInputAction: TextInputAction.done,
-                  onSubmitted: (_) => _busy ? null : _connect(),
-                  decoration: deco('Password', Icons.lock).copyWith(
-                    suffixIcon: IconButton(
-                      tooltip: _showPass ? 'Hide password' : 'Show password',
-                      icon: Icon(_showPass ? Icons.visibility_off : Icons.visibility),
-                      onPressed: () => setState(() => _showPass = !_showPass),
-                    ),
-                  ),
-                ),
-              ] else
-                TextField(
-                  controller: _token,
-                  obscureText: true,
-                  autocorrect: false,
-                  onSubmitted: (_) => _busy ? null : _connect(),
-                  decoration: deco('API token', Icons.key, 'Create one in RomM → Profile → Client tokens'),
-                ),
-              const SizedBox(height: 14),
-              Row(children: [
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('Allow a self-signed certificate', style: t.titleSmall),
-                    Text('Only for this server, for HTTPS on your own network',
-                        style: t.bodySmall?.copyWith(color: Cc.dim)),
+          Positioned(left: w * 0.83, top: 236, child: const CodeLabel('RomM 3.x – 5.x ▾')),
+          Positioned.fill(
+            left: formLeft,
+            child: ListView(padding: const EdgeInsets.fromLTRB(0, 160, 40, 100), children: [
+              Align(alignment: Alignment.topLeft, child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 500),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Text('CONNECT TO YOUR', style: CcType.kicker(13, color: Cc.fg)),
+                  const SizedBox(height: 8),
+                  Row(children: [
+                    Flexible(child: Text('ROMM SERVER', style: CcType.display(50))),
+                    const SizedBox(width: 14),
+                    const TargetDot(),
                   ]),
-                ),
-                Switch(value: _trust, onChanged: (v) => setState(() => _trust = v)),
-              ]),
-              const SizedBox(height: 8),
-              Text('Your password or token is stored in the system keystore.',
-                  style: t.bodySmall?.copyWith(color: Cc.faint)),
-              if (_error != null) ...[
-                const SizedBox(height: 12),
-                Text(_error!, style: t.bodyMedium?.copyWith(color: Cc.error)),
-              ],
-              const SizedBox(height: 16),
-              ListenableBuilder(
-                listenable: _url,
-                builder: (_, _) => XbButton(
-                  _busy ? 'Connecting…' : 'Sign in',
-                  _busy || _url.text.trim().isEmpty ? null : _connect,
-                  expand: true,
-                ),
-              ),
+                  const SizedBox(height: 18),
+                  Text(
+                    'Sign in by IP address or URL to browse your own library and download games into ES-DE style folders.',
+                    style: CcType.body(12.5, color: Cc.dim),
+                  ),
+                  const SizedBox(height: 26),
+                  ..._form(mobile: false),
+                ]),
+              )),
             ]),
           ),
-        ),
+        ]),
+      );
+    }
+
+    final top = MediaQuery.paddingOf(context).top;
+    return PushedFrame(
+      active: active,
+      action: _signIn(mobile: true),
+      child: ListView(
+        padding: EdgeInsets.only(bottom: PushedFrame.mobileBottom + MediaQuery.paddingOf(context).bottom),
+        children: [
+          SizedBox(height: top + 190, child: const PortraitColumn(child: Center(child: _ServerGlyph(size: 60)))),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 0),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('CONNECT TO YOUR', style: CcType.kicker(10, color: Cc.fg)),
+              const SizedBox(height: 6),
+              Row(children: [
+                Flexible(child: Text('ROMM SERVER', style: CcType.display(30))),
+                const SizedBox(width: 10),
+                const TargetDot(size: 12),
+              ]),
+              const SizedBox(height: 20),
+              ..._form(mobile: true),
+            ]),
+          ),
+        ],
       ),
     );
   }
+}
+
+/// Three stacked server units, the top one lit.
+class _ServerGlyph extends StatelessWidget {
+  const _ServerGlyph({required this.size});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) =>
+      CustomPaint(size: Size(size, size * 1.25), painter: _ServerPainter(Cc.onAccent, Cc.accent));
+}
+
+class _ServerPainter extends CustomPainter {
+  _ServerPainter(this.fg, this.accent);
+  final Color fg;
+  final Color accent;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / 96);
+    final p = Paint()
+      ..color = fg
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2;
+    for (final y in [4.0, 45.0, 86.0]) {
+      canvas.drawRect(Rect.fromLTWH(4, y, 88, 30), p);
+      canvas.drawLine(Offset(16, y + 15), Offset(46, y + 15), p);
+    }
+    canvas.drawCircle(const Offset(78, 19), 3, Paint()..color = accent);
+    canvas.drawCircle(const Offset(78, 60), 3, Paint()..color = fg);
+    canvas.drawCircle(const Offset(78, 101), 3, Paint()..color = fg);
+  }
+
+  @override
+  bool shouldRepaint(_ServerPainter old) => old.fg != fg || old.accent != accent;
 }

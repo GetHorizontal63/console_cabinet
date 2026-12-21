@@ -65,6 +65,22 @@ object NativeBridge {
                     notify(app, call.argument<Int>("id") ?: 1, call.argument<String>("title") ?: "", call.argument<String>("text") ?: "")
                     result.success(null)
                 }
+                "launchGame" -> {
+                    val spec = call.argument<Map<*, *>>("spec")
+                    val rom = call.argument<String>("rom")
+                    if (spec == null || rom == null) {
+                        result.error("args", "spec and rom are required", null)
+                        return@setMethodCallHandler
+                    }
+                    try {
+                        result.success(GameLauncher.launch(app, spec, rom, call.argument<String>("core")))
+                    } catch (e: android.content.ActivityNotFoundException) {
+                        result.error("notInstalled", e.message ?: "Emulator not installed", null)
+                    } catch (e: Exception) {
+                        result.error("launch", e.message ?: e.javaClass.simpleName, null)
+                    }
+                }
+                "openApp" -> result.success(GameLauncher.openApp(app, call.argument<List<*>>("packages").orEmpty()))
                 "canInstallPackages" -> result.success(app.packageManager.canRequestPackageInstalls())
                 "openInstallPermission" -> {
                     val i = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${app.packageName}"))

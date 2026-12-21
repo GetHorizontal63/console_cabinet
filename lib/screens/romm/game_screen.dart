@@ -514,7 +514,7 @@ class _View {
     } else if (own.exact) {
       final installed = s.store.installedFor(rom.id) != null;
       main = Wrap(spacing: 10, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        CcButton('On device', null, icon: Icons.check, height: bh, fontSize: fs),
+        CcButton('Play', () => playGame(context, rom, c), kind: CcButtonKind.accent, icon: Icons.play_arrow, height: bh, fontSize: fs),
         CcButton('Re-download', () => downloadRom(context, rom, c.id), height: bh, fontSize: fs),
         if (installed)
           CcIconBox(Icons.delete_outline, () => state._confirmDelete(rom), tooltip: 'Delete from device', size: bh),

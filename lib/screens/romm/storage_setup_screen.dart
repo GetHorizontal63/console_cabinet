@@ -1,6 +1,7 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
+import '../../services/esde.dart';
 import '../../services/storage_access.dart';
 import '../../ui/cc_widgets.dart';
 import '../../ui/romm_widgets.dart';
@@ -29,7 +30,9 @@ class _StorageSetupScreenState extends State<StorageSetupScreen> {
   Future<void> _useDefault() async {
     final s = context.romm;
     await StorageAccess.ensure();
-    await s.store.setRomsRoot(s.store.romsRoot);
+    // ES-DE's settings are readable now that storage access is granted.
+    s.store.esdeRomsRoot ??= await EsDe.romDirectory();
+    if (!s.store.romsRootFromEsde) await s.store.setRomsRoot(s.store.romsRoot);
     await s.settingsChanged();
   }
 
@@ -89,9 +92,9 @@ class _StorageSetupScreenState extends State<StorageSetupScreen> {
       ];
 
       final intro = Text(
-        'Pick your emulation ROMs folder (for example Internal/ROMs). Each console gets its own ES-DE style '
-        'sub-folder, so PSP games land in ROMs/psp. You can point any console at a different folder later '
-        'in Profile → Consoles.',
+        'Pick your emulation ROMs folder (for example Internal/ROMs). Each console gets its own ES-DE '
+        'system folder, so PSP games land in ROMs/psp. If ES-DE is set up, its ROMs folder is used. '
+        'You can point any console at a different folder later in Profile → Consoles.',
         style: CcType.body(wide ? 12.5 : 11.5, color: Cc.dim),
       );
 

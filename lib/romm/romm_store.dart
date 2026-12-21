@@ -163,12 +163,21 @@ class RommStore {
 
   // ------------------------------------------------------------------ storage
 
-  bool get hasRomsRoot => (_prefs.getString(_kRoot) ?? '').isNotEmpty;
+  /// ES-DE's ROM directory when ES-DE is set up on this device (see EsDe).
+  String? esdeRomsRoot;
+
+  /// True once a ROMs folder is chosen here, or ES-DE already has one.
+  bool get hasRomsRoot => (_prefs.getString(_kRoot) ?? '').isNotEmpty || esdeRomsRoot != null;
+
+  /// The ROMs folder came from ES-DE's settings, not a choice made in this app.
+  bool get romsRootFromEsde => (_prefs.getString(_kRoot) ?? '').isEmpty && esdeRomsRoot != null;
 
   /// Root of the ES-DE style ROMs folder; each console gets a sub-folder.
+  /// A folder chosen in this app wins, then ES-DE's own, then ES-DE's default.
   String get romsRoot {
     final saved = _prefs.getString(_kRoot);
     if (saved != null && saved.isNotEmpty) return saved;
+    if (esdeRomsRoot != null) return esdeRomsRoot!;
     if (Platform.isAndroid) return '/storage/emulated/0/ROMs';
     final home = Platform.environment['USERPROFILE'] ?? Platform.environment['HOME'] ?? '.';
     return p.join(home, 'ROMs');

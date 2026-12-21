@@ -90,19 +90,25 @@ class _HomeScreenState extends State<HomeScreen> {
                 backgroundColor: Cc.bg,
                 body: Stack(children: [
                   const Positioned.fill(child: GridBackground()),
-                  Positioned.fill(child: pages),
-                  Positioned(
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    child: SafeArea(
-                      bottom: false,
-                      child: NavDesktop(
-                        active: tab,
-                        badge: active,
-                        onTab: _select,
-                        onSearch: s.session.connected ? () => openSearch(context) : null,
-                      ),
+                  Positioned.fill(
+                    child: DesktopWidth(
+                      child: Stack(children: [
+                        Positioned.fill(child: pages),
+                        Positioned(
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          child: SafeArea(
+                            bottom: false,
+                            child: NavDesktop(
+                              active: tab,
+                              badge: active,
+                              onTab: _select,
+                              onSearch: s.session.connected ? () => openSearch(context) : null,
+                            ),
+                          ),
+                        ),
+                      ]),
                     ),
                   ),
                 ]),

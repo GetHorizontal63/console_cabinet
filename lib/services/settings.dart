@@ -61,6 +61,16 @@ class Settings {
   String? get appearance => _prefs.getString(_kAppearance);
   Future<void> setAppearance(String name) => _prefs.setString(_kAppearance, name);
 
+  /// Windows: start games docked in the app ("windowed", the default) or full screen.
+  bool get playFullscreen => _prefs.getString('play_mode') == 'fullscreen';
+  Future<void> setPlayFullscreen(bool v) => _prefs.setString('play_mode', v ? 'fullscreen' : 'windowed');
+
+  /// The emulator chosen for a console; null uses the catalog's first one for this OS.
+  String? emulatorFor(String consoleId) => _prefs.getString('emu_for_$consoleId');
+  Future<void> setEmulatorFor(String consoleId, String? emulatorId) => emulatorId == null
+      ? _prefs.remove('emu_for_$consoleId')
+      : _prefs.setString('emu_for_$consoleId', emulatorId);
+
   /// Windows: where each PC store lives (steam, gog, epic). Null until found or chosen.
   String? pcFolder(String store) => _prefs.getString('pc_folder_$store');
   Future<void> setPcFolder(String store, String? path) =>

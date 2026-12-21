@@ -103,6 +103,32 @@ def patch_android() -> None:
     patch(manifest, "download service",
           lambda t: sub_once(r"    </application>", lambda m: service, t, already='android:name=".DownloadService"'))
 
+    # Games are handed to emulators as content:// links from our own provider
+    # (GameFileProvider in GameLauncher.kt), like ES-DE does.
+    provider = (
+        '        <provider\n'
+        '            android:name=".GameFileProvider"\n'
+        '            android:authorities="${applicationId}.games"\n'
+        '            android:exported="false"\n'
+        '            android:grantUriPermissions="true">\n'
+        '            <meta-data\n'
+        '                android:name="android.support.FILE_PROVIDER_PATHS"\n'
+        '                android:resource="@xml/cc_game_paths"/>\n'
+        '        </provider>\n'
+        '    </application>'
+    )
+    patch(manifest, "game file provider",
+          lambda t: sub_once(r"    </application>", lambda m: provider, t, already='android:name=".GameFileProvider"'))
+    xml_dir = ROOT / "android/app/src/main/res/xml"
+    xml_dir.mkdir(parents=True, exist_ok=True)
+    (xml_dir / "cc_game_paths.xml").write_text(
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<paths>\n'
+        '    <external-path name="storage" path="."/>\n'
+        '    <root-path name="root" path="."/>\n'
+        '</paths>\n', encoding="utf-8")
+    print("  wrote: res/xml/cc_game_paths.xml")
+
     # Native Kotlin sources: MainActivity (cached engine) replaces the template's.
     kt_src = ROOT / "platform/android/kotlin"
     kt_dest = ROOT / "android/app/src/main/kotlin" / Path(*ORG.split(".")) / PROJECT
@@ -165,6 +191,9 @@ def patch_android() -> None:
     )
     patch(gradle, "archive libraries",
           lambda t: t if "commons-compress" in t else t.rstrip("\n") + "\n" + deps)
+    patch(gradle, "androidx.core (FileProvider)",
+          lambda t: t if "androidx.core:core" in t else
+          sub_once(r"\ndependencies \{\n", lambda m: m.group(0) + '    implementation("androidx.core:core:1.13.1")\n', t))
 
 
 def patch_windows() -> None:

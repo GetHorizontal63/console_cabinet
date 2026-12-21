@@ -26,6 +26,37 @@ enum ShellTab {
       ];
 }
 
+/// Desktop: page content keeps to the middle 70% of the window and stops
+/// growing at 1080 px. It never drops below 900 px (or the window, if smaller)
+/// so the desktop layout stays in use. Children see the narrower width through
+/// MediaQuery; backgrounds stay outside and fill the window.
+class DesktopWidth extends StatelessWidget {
+  const DesktopWidth({super.key, required this.child});
+  final Widget child;
+
+  static const max = 1080.0;
+  static const share = 0.7;
+  static const floor = 900.0;
+
+  static double widthFor(double window) {
+    final low = window < floor ? window : floor;
+    return (window * share).clamp(low, max).toDouble();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    final w = widthFor(mq.size.width);
+    if (w >= mq.size.width) return child;
+    return Center(
+      child: SizedBox(
+        width: w,
+        child: MediaQuery(data: mq.copyWith(size: Size(w, mq.size.height)), child: child),
+      ),
+    );
+  }
+}
+
 /// The selected top-level tab. Pushed screens set it to jump back to a tab.
 class ShellNav {
   static final tab = ValueNotifier<ShellTab>(ShellTab.home);
@@ -192,27 +223,35 @@ class PushedFrame extends StatelessWidget {
       backgroundColor: Cc.bg,
       body: Stack(children: [
         Positioned.fill(child: background ?? const GridBackground()),
-        Positioned.fill(child: child),
-        if (wide) ...[
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: SafeArea(
-              bottom: false,
-              child: ListenableBuilder(
-                listenable: context.downloads,
-                builder: (context, _) => NavDesktop(
-                  active: active,
-                  badge: context.downloads.activeCount,
-                  onTab: (t) => ShellNav.go(context, t),
-                  onSearch: () => openSearch(context),
+        if (wide)
+          Positioned.fill(
+            child: DesktopWidth(
+              child: Stack(children: [
+                Positioned.fill(child: child),
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: SafeArea(
+                    bottom: false,
+                    child: ListenableBuilder(
+                      listenable: context.downloads,
+                      builder: (context, _) => NavDesktop(
+                        active: active,
+                        badge: context.downloads.activeCount,
+                        onTab: (t) => ShellNav.go(context, t),
+                        onSearch: () => openSearch(context),
+                      ),
+                    ),
+                  ),
                 ),
-              ),
+                if (canPop) const Positioned(left: 60, bottom: 0, child: BackTab(compact: true)),
+              ]),
             ),
-          ),
-          if (canPop) const Positioned(left: 60, bottom: 0, child: BackTab(compact: true)),
-        ] else if (canPop || action != null)
+          )
+        else
+          Positioned.fill(child: child),
+        if (!wide && (canPop || action != null))
           Positioned(
             left: 0,
             right: 0,

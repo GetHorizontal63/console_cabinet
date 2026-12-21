@@ -7,6 +7,7 @@ import 'services/app_updater.dart';
 import 'services/catalog_service.dart';
 import 'services/installer.dart';
 import 'services/native_bridge.dart';
+import 'services/esde.dart';
 import 'services/pc_library.dart';
 import 'services/settings.dart';
 import 'services/user_file_importer.dart';
@@ -47,6 +48,7 @@ class AppServices {
     NativeBridge.init();
     final settings = await Settings.load();
     final store = await RommStore.load();
+    store.esdeRomsRoot = await EsDe.romDirectory();
     final service = CatalogService();
     final s = AppServices._(loaded: await service.load(), settings: settings, catalogService: service, rommStore: store);
     await s.updater.init();

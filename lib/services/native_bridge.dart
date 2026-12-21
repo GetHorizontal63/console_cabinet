@@ -21,6 +21,16 @@ class NativeBridge {
     });
   }
 
+  /// Starts [rom] in an Android emulator using its catalog launch recipe.
+  /// Returns the package started; throws PlatformException('notInstalled')
+  /// when none of the recipe's activities is installed.
+  static Future<String?> launchGame(Map<String, Object?> spec, String rom, {String? core}) =>
+      _ch.invokeMethod<String>('launchGame', {'spec': spec, 'rom': rom, 'core': core});
+
+  /// Opens the first installed app of [packages]; false when none is installed.
+  static Future<bool> openApp(List<String> packages) async =>
+      await _ch.invokeMethod<bool>('openApp', {'packages': packages}) ?? false;
+
   /// Extracts a .zip or .7z into [dest]; entries escaping [dest] are skipped.
   static Future<void> extract(String archive, String dest) =>
       _ch.invokeMethod<void>('extract', {'archive': archive, 'dest': dest});

@@ -1,7 +1,9 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
+import '../../models/catalog.dart';
 import '../../romm/romm_store.dart';
+import '../../services/game_launcher.dart';
 import '../../ui/cc_widgets.dart';
 import '../../ui/romm_widgets.dart';
 import '../../ui/shell.dart';
@@ -162,6 +164,36 @@ class _ConsoleSettingsScreenState extends State<ConsoleSettingsScreen> {
         ),
       );
 
+      final services = context.services;
+      final os = HostOs.current;
+      final emus = services.catalog.emulatorsFor(c, os);
+      final playing = GameLauncher(services).emulatorFor(c);
+      final chosen = services.settings.emulatorFor(c.id);
+      final emulator = SettingBlock(
+        header: 'Emulator',
+        title: playing?.name ?? 'None for ${os.label}',
+        subtitle: playing == null
+            ? 'No emulator in the catalog plays ${c.shortName} on ${os.label}.'
+            : chosen == null
+                ? 'Games start in ${playing.name} automatically.'
+                : 'Chosen here. Games start in ${playing.name}.',
+        subtitleColor: playing == null ? Cc.warn : null,
+        child: emus.length < 2
+            ? null
+            : UnderlineTabs<String>(
+                size: 11,
+                items: [
+                  const TabItem('', 'Automatic'),
+                  for (final e in emus) TabItem(e.id, e.name),
+                ],
+                selected: chosen ?? '',
+                onSelected: (id) async {
+                  await services.settings.setEmulatorFor(c.id, id.isEmpty ? null : id);
+                  if (mounted) setState(() {});
+                },
+              ),
+      );
+
       if (wide) {
         final w = MediaQuery.sizeOf(context).width;
         final left = (w * 0.08).clamp(40.0, 160.0).toDouble();
@@ -189,6 +221,8 @@ class _ConsoleSettingsScreenState extends State<ConsoleSettingsScreen> {
                       width: half,
                       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                         show,
+                        const SizedBox(height: 26),
+                        emulator,
                         const SizedBox(height: 26),
                         folder,
                       ]),
@@ -228,6 +262,8 @@ class _ConsoleSettingsScreenState extends State<ConsoleSettingsScreen> {
             ]),
             const SizedBox(height: 22),
             show,
+            const SizedBox(height: 20),
+            emulator,
             const SizedBox(height: 20),
             folder,
             const SizedBox(height: 20),

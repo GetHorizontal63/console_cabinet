@@ -167,7 +167,8 @@ class Console {
         emulatorIds = _strings(j['emulators']),
         firmwareIds = _strings(j['firmware']),
         userFileIds = _strings(j['user_files']),
-        romm = j['romm'] is Map ? RommMapping(_map(j['romm'])) : null;
+        romm = j['romm'] is Map ? RommMapping(_map(j['romm'])) : null,
+        core = j['core'] as String?;
 
   final String id;
   final String name;
@@ -179,6 +180,53 @@ class Console {
   final List<String> firmwareIds;
   final List<String> userFileIds;
   final RommMapping? romm;
+
+  /// The libretro core RetroArch uses for this console (snes9x, mgba ...).
+  final String? core;
+}
+
+/// How to start a game in one emulator on one OS (catalog "launch" section,
+/// from ES-DE's launch rules). Placeholders: {rom}, {rom_uri}, {core}, {pkg}.
+class LaunchSpec {
+  LaunchSpec(Map<String, dynamic> j)
+      : args = _strings(j['args']),
+        fullscreen = _strings(j['fullscreen']),
+        windowed = _strings(j['windowed']),
+        coreDir = j['core_dir'] as String?,
+        components = _strings(j['components']),
+        action = j['action'] as String?,
+        category = j['category'] as String?,
+        data = j['data'] as String?,
+        extras = _map(j['extras']).map((k, v) => MapEntry(k, '$v')),
+        boolExtras = _map(j['bool_extras']).map((k, v) => MapEntry(k, v == true)),
+        clearTask = j['clear_task'] == true;
+
+  // Windows
+  final List<String> args;
+  final List<String> fullscreen;
+  final List<String> windowed;
+
+  /// RetroArch: the folder (next to the exe) its cores live in.
+  final String? coreDir;
+
+  // Android
+  final List<String> components;
+  final String? action;
+  final String? category;
+  final String? data;
+  final Map<String, String> extras;
+  final Map<String, bool> boolExtras;
+  final bool clearTask;
+
+  Map<String, Object?> toAndroid() => {
+        'components': components,
+        'action': action,
+        'category': category,
+        'data': data,
+        'extras': extras,
+        'boolExtras': boolExtras,
+        'clearTask': clearTask,
+      };
 }
 
 class Catalog {
@@ -196,6 +244,14 @@ class Catalog {
         },
         userFiles = {
           for (final e in _map(j['user_files']).entries) e.key: UserFile(e.key, _map(e.value)),
+        },
+        launch = {
+          for (final e in _map(j['launch']).entries)
+            if (!e.key.startsWith('_') && e.value is Map)
+              e.key: {
+                for (final os in HostOs.values)
+                  if (_map(e.value)[os.name] is Map) os: LaunchSpec(_map(_map(e.value)[os.name])),
+              },
         };
 
   static const supportedSchema = 1;
@@ -206,6 +262,11 @@ class Catalog {
   final Map<String, Emulator> emulators;
   final Map<String, Firmware> firmware;
   final Map<String, UserFile> userFiles;
+
+  /// Launch recipes by emulator id, then OS.
+  final Map<String, Map<HostOs, LaunchSpec>> launch;
+
+  LaunchSpec? launchFor(String emulatorId, HostOs os) => launch[emulatorId]?[os];
 
   /// Emulators for [console] that have a build for [os], in catalog order.
   List<Emulator> emulatorsFor(Console console, HostOs os) => [

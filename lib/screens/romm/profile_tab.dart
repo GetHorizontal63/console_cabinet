@@ -168,7 +168,9 @@ class _ProfileTabState extends State<ProfileTab> {
       SettingBlock(
         header: 'Storage',
         title: 'ROMs folder',
-        subtitle: s.store.hasRomsRoot ? s.store.romsRoot : 'Not set: using ${s.store.romsRoot}',
+        subtitle: s.store.romsRootFromEsde
+            ? '${s.store.romsRoot} · from ES-DE'
+            : s.store.hasRomsRoot ? s.store.romsRoot : 'Not set: using ${s.store.romsRoot}',
         subtitleColor: s.store.hasRomsRoot ? null : Cc.warn,
         onTap: mobile ? _pickRomsRoot : null,
         trailing: go('Change', _pickRomsRoot),
@@ -180,6 +182,21 @@ class _ProfileTabState extends State<ProfileTab> {
           subtitle: services.settings.installRoot,
           onTap: mobile ? _pickInstallRoot : null,
           trailing: go('Change', _pickInstallRoot),
+        ),
+      if (HostOs.current == HostOs.windows)
+        SettingBlock(
+          header: 'Play',
+          title: services.settings.playFullscreen ? 'Full screen' : 'Windowed',
+          subtitle: 'How games start. Windowed keeps the game in the app with its details alongside. F11 switches while playing.',
+          child: UnderlineTabs<bool>(
+            size: 11,
+            items: const [TabItem(false, 'Windowed'), TabItem(true, 'Full screen')],
+            selected: services.settings.playFullscreen,
+            onSelected: (v) async {
+              await services.settings.setPlayFullscreen(v);
+              if (mounted) setState(() {});
+            },
+          ),
         ),
       SettingBlock(
         header: 'Appearance',

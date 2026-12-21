@@ -193,6 +193,33 @@ def main() -> int:
             if not romm.get("slugs"):
                 err(f"console {cid}: romm.slugs required")
 
+    # Launch recipes: plain arguments and Android activities, never a download.
+    for eid, spec in cat.get("launch", {}).items():
+        if eid.startswith("_"):
+            continue
+        if eid not in emulators:
+            err(f"launch {eid}: unknown emulator")
+            continue
+        if re.search(r"https?://", json.dumps(spec)):
+            err(f"launch {eid}: must not contain a URL")
+        for plat, ls in spec.items():
+            if plat not in ("windows", "android"):
+                err(f"launch {eid}: unknown platform {plat!r}")
+            elif plat not in emulators[eid]:
+                err(f"launch {eid}.{plat}: emulator has no {plat} build")
+            elif plat == "android":
+                for comp in ls.get("components", []):
+                    if not re.fullmatch(r"[\w.]+/[\w.]+", comp):
+                        err(f"launch {eid}.android: bad component {comp!r}")
+                if not ls.get("components"):
+                    err(f"launch {eid}.android: components required")
+            elif "{rom}" not in ls.get("args", []):
+                err(f"launch {eid}.windows: args must include {{rom}}")
+    for c in cat.get("consoles", []):
+        core = c.get("core")
+        if core is not None and not re.fullmatch(r"[a-z0-9_]+", core):
+            err(f"console {c.get('id')}: core must be a libretro core name like snes9x")
+
     if errors:
         print(f"{path.name}: {len(errors)} problem(s)")
         for e in errors:

@@ -11,6 +11,7 @@ import '../romm/rom_download_queue.dart';
 import '../romm/romm_models.dart';
 import '../romm/romm_session.dart';
 import 'cc_widgets.dart';
+import 'romm_actions.dart';
 import 'theme.dart';
 
 /// Gives every widget below it access to the app's services.
@@ -436,7 +437,11 @@ class Poster extends StatefulWidget {
     this.job,
     this.titleSize = 11,
     this.art,
+    this.onSecondary,
   });
+
+  /// Long press or right-click (e.g. game details when a tap plays).
+  final VoidCallback? onSecondary;
 
   /// Replaces the RomM cover (PC games load their own art).
   final Widget? art;
@@ -469,6 +474,8 @@ class _PosterState extends State<Poster> {
           type: MaterialType.transparency,
           child: InkWell(
             onTap: widget.onTap,
+            onLongPress: widget.onSecondary,
+            onSecondaryTap: widget.onSecondary,
             onHover: (v) => setState(() => _lit = v),
             onFocusChange: (v) => setState(() => _lit = v),
             child: Stack(fit: StackFit.expand, children: [
@@ -517,6 +524,8 @@ class _PosterState extends State<Poster> {
 }
 
 /// A [Poster] for a group of versions, wired to the session and the download queue.
+/// A game on this device plays on tap, like ES-DE; long press or right-click
+/// opens its page. [onTap] is what opens the page.
 class GroupPoster extends StatelessWidget {
   const GroupPoster(this.group, {super.key, this.consoleId, this.titleSize = 11, this.platformKicker = false, this.onTap});
   final GameGroup group;
@@ -532,14 +541,18 @@ class GroupPoster extends StatelessWidget {
     final s = context.romm;
     final rom = group.primary;
     final console = consoleId != null ? s.consoleById(consoleId!) : s.consoleForPlatform(rom.platformId);
+    final own = s.ownership(group.versions, console?.id);
+    final details = onTap ?? () => openGame(context, group);
+    final playId = (own.exact || own.here) ? console?.id : null;
     return Poster(
       title: rom.name,
       kicker: posterKicker(group, platform: platformKicker),
       coverUrl: s.coverFor(rom),
-      tag: ownershipTag(context, s.ownership(group.versions, console?.id), size: titleSize * 0.76),
+      tag: ownershipTag(context, own, size: titleSize * 0.76),
       job: activeJob(context.downloads, group.ids),
       titleSize: titleSize,
-      onTap: onTap ?? () {},
+      onTap: playId != null ? () => playGroup(context, group, playId) : details,
+      onSecondary: playId != null ? details : null,
     );
   }
 }

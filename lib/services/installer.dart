@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models/catalog.dart';
 import 'archive_extractor.dart';
 import 'downloader.dart';
+import 'esde.dart';
 import 'settings.dart';
 import 'source_resolver.dart';
 
@@ -107,7 +108,8 @@ class Installer {
 
   Future<InstallOutcome> _installWindows(Emulator emu, PlatformBuild build, File archive,
       String version, StatusCallback? onStatus) async {
-    final dir = Directory(p.join(settings.installRoot, emu.id));
+    // ES-DE's Emulators folder when ES-DE is installed, so both apps share one copy.
+    final dir = Directory(EsDe.emulatorDir(emu.id) ?? p.join(settings.installRoot, emu.id));
     await dir.create(recursive: true);
 
     onStatus?.call('Extracting…', null);

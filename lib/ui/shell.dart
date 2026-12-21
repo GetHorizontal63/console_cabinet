@@ -27,14 +27,14 @@ enum ShellTab {
 }
 
 /// Desktop: page content keeps to the middle 70% of the window and stops
-/// growing at 1080 px. It never drops below 900 px (or the window, if smaller)
+/// growing at 1920 px (a standard desktop). It never drops below 900 px (or the window, if smaller)
 /// so the desktop layout stays in use. Children see the narrower width through
 /// MediaQuery; backgrounds stay outside and fill the window.
 class DesktopWidth extends StatelessWidget {
   const DesktopWidth({super.key, required this.child});
   final Widget child;
 
-  static const max = 1080.0;
+  static const max = 1920.0;
   static const share = 0.7;
   static const floor = 900.0;
 

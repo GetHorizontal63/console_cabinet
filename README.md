@@ -103,7 +103,7 @@ Project home: **https://github.com/GetHorizontal63/console_cabinet**
 | 5 | **Featured game** | **View game** opens its page; **Play** starts it when it's on this device. |
 | 6 | **A game on this device** | Marked **On device**. **Click to play.** Right-click (or long press on Android) opens its page. |
 | 7 | **A game downloading** | The line under the title shows progress. Click it to open its page. |
-| 8 | **Content column** | On desktop, pages keep to the middle 70% of the window, up to 1080 px wide, so wide monitors don't stretch them. The background still fills the window. |
+| 8 | **Content column** | On desktop, pages keep to the middle 70% of the window, up to 1920 px wide, so wide monitors don't stretch them. The background still fills the window. |
 
 Phones and narrow windows get their own layout, with the tabs along the bottom:
 
@@ -259,6 +259,8 @@ Console Cabinet doesn't use a folder layout of its own. It uses [ES-DE](https://
 | `atari2600` | Atari 2600 | `switch-2` | Switch 2 | `steam` | Steam |
 | `atari5200` | Atari 5200 | | | | |
 
+**RomM platforms → ES-DE folders.** Your RomM server can name a platform differently from ES-DE: `playstation`, `ps`, `nintendo-gamecube`, `genesis-slash-megadrive`, `switch2` and so on. Console Cabinet matches each RomM platform to a console by its RomM slug, its folder name on the server (`fs_slug`) or its display name. Case and punctuation are ignored, and every console's known aliases are listed under `romm.slugs` in [`catalog/catalog.json`](catalog/catalog.json). If two RomM platforms match one console, the one with games wins. Downloads always go into the ES-DE folder, whatever the server calls the platform. If a console still shows **Not matched**, pick its RomM platform in **console settings → RomM platform**.
+
 **2. Emulators (Windows).** If ES-DE is installed (`ES-DE.exe` found under `%LOCALAPPDATA%\Programs\ES-DE`, `Program Files\ES-DE`, `%USERPROFILE%\ES-DE` or `C:\ES-DE`), emulators go into its `Emulators` folder under the names ES-DE looks for. Emulators already there are used as they are.
 
 | Emulator | Folder | Emulator | Folder |
@@ -393,24 +395,32 @@ Find your symptom below and follow the steps in order.
 2. Open the console's settings and check **Download folder**. It must be the folder the game is actually in.
 3. If you moved your ROMs, update **Profile → Storage → ROMs folder**, or ES-DE's ROM directory if you use that.
 
-### 2. "No emulator for … on Windows/Android"
+### 2. A console shows no games, or "RomM has no platform matching …"
+
+**Cause:** your RomM server names that platform in a way Console Cabinet doesn't recognise.
+
+1. Open the console's settings and look at **RomM platform**. If it says **Not matched**, or it names the wrong platform, press **Choose platform** and pick the right one from your server's list.
+2. If it's matched but empty, check that the platform has games in RomM's own web page. Rescan the library there if needed.
+3. If the page says every game is **unidentified**, press **Show unidentified games**, or match the games in RomM.
+
+### 3. "No emulator for … on Windows/Android"
 
 1. Check the [table](#what-you-need). Some consoles have no emulator on one OS (Wii U on Android, Switch 2 on Windows).
 2. On the **Emulators** tab, press the refresh button (↻) to fetch the latest catalog. New emulators arrive through the catalog without an app update.
 
-### 3. The emulator opens but the game doesn't start
+### 4. The emulator opens but the game doesn't start
 
 1. Add the files the console needs: **Emulators → the console → Files & firmware**. Look for anything marked **Required**.
 2. Some emulators have no command line for games, Vita3K for example. In that case the emulator opens and you start the game from inside it, as with ES-DE.
 3. On Android, open the emulator once by hand and finish its own first-run setup, then try again.
 
-### 4. Windows: the game window appears outside the app or flickers into place
+### 5. Windows: the game window appears outside the app or flickers into place
 
 1. Wait two or three seconds. Some emulators (RPCS3, Cemu, Xenia) open a loading window before the game window, and Console Cabinet docks whichever window is the game.
 2. Press **F11** twice to put it back in place.
-3. If the emulator opens its own main window instead of the game, the game file is probably still zipped (see problem 6).
+3. If the emulator opens its own main window instead of the game, the game file is probably still zipped (see problem 7).
 
-### 5. Windows: "… could not be installed automatically"
+### 6. Windows: "… could not be installed automatically"
 
 **Cause:** that emulator's Windows build comes from a store or web page, not a direct download.
 
@@ -418,23 +428,23 @@ Find your symptom below and follow the steps in order.
 2. Put it in ES-DE's `Emulators` folder under the name in the [emulator folder table](#esde) (for example `Emulators\Vita3K`). Console Cabinet finds it there.
 3. Click the game again.
 
-### 6. A game is downloaded but stays zipped
+### 7. A game is downloaded but stays zipped
 
 1. Turn on **Unzip after download** in the console's settings.
 2. Press **Re-download** on the game's page.
 
-### 7. Android: "Console Cabinet needs All files access"
+### 8. Android: "Console Cabinet needs All files access"
 
 1. Open Android **Settings → Apps → Console Cabinet → Permissions → Files and media** (or **All files access**).
 2. Choose **Allow management of all files**, then go back to the app.
 
-### 8. Android: emulators won't install
+### 9. Android: emulators won't install
 
 1. Open Android **Settings → Apps → Console Cabinet → Install unknown apps** and allow it.
 2. Return to the app and press **Install** again.
 3. Play Store emulators (DuckStation, ARMSX2, ARMSX3, PPSSPP) open in the Play Store; install them there.
 
-### 9. Windows: SmartScreen blocks the installer or the app
+### 10. Windows: SmartScreen blocks the installer or the app
 
 1. Choose **More info → Run anyway**. The builds aren't code-signed yet.
 

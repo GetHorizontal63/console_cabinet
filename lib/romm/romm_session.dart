@@ -104,7 +104,12 @@ class RommSession extends ChangeNotifier {
 
   // ------------------------------------------------------------------ mapping
 
-  /// Which RomM platform backs a console: explicit override first, then slug match.
+  /// Which RomM platform backs a console: the one picked in console settings,
+  /// else every RomM platform whose slug, folder (fs_slug) or name matches the
+  /// console's RomM slugs, its ES-DE folder or its name. Case and punctuation
+  /// are ignored ("switch-2" = "switch2", "Game Boy" = "gameboy"). When several
+  /// match, the one with the most games wins, so an empty duplicate folder on
+  /// the server can't hide the real one.
   RommPlatform? platformFor(Console c, [List<RommPlatform>? all]) {
     final list = all ?? platforms;
     final override = store.console(c.id).platformIdOverride;
@@ -114,16 +119,25 @@ class RommSession extends ChangeNotifier {
     }
     final romm = c.romm;
     if (romm == null) return null;
-    for (final slug in romm.slugs) {
-      final s = slug.toLowerCase();
-      final bySlug = list.where((x) => x.slug.toLowerCase() == s).firstOrNull;
-      if (bySlug != null) return bySlug;
-      final byFs = list.where((x) => x.fsSlug.toLowerCase() == s).firstOrNull;
-      if (byFs != null) return byFs;
+    final keys = {for (final k in [...romm.slugs, romm.folder]) _norm(k)};
+    final names = {_norm(c.name), ...romm.slugs.map(_norm)};
+    RommPlatform? best;
+    var bestRank = -1;
+    for (final x in list) {
+      final bySlug = keys.contains(_norm(x.slug)) || keys.contains(_norm(x.fsSlug));
+      final byName = names.contains(_norm(x.name));
+      if (!bySlug && !byName) continue;
+      // Games first, then a slug/folder match over a name-only match.
+      final rank = (x.romCount > 0 ? 2 : 0) + (bySlug ? 1 : 0);
+      if (rank > bestRank || (rank == bestRank && best != null && x.romCount > best.romCount)) {
+        best = x;
+        bestRank = rank;
+      }
     }
-    // ES-DE folder names are commonly used as RomM fs_slugs too.
-    return list.where((x) => x.fsSlug.toLowerCase() == romm.folder.toLowerCase()).firstOrNull;
+    return best;
   }
+
+  static String _norm(String s) => s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
 
   Console? consoleForPlatform(int platformId) =>
       consoles.where((c) => platformFor(c)?.id == platformId).firstOrNull;

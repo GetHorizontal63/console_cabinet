@@ -31,8 +31,8 @@ class _ConsoleCabinetAppState extends State<ConsoleCabinetApp> {
       // The services and the ambient glow sit above the Navigator, so every
       // pushed screen can reach them.
       builder: (context, child) => Stack(fit: StackFit.expand, children: [
-        const ColoredBox(color: Xb.bg),
-        const GlassBackground(),
+        const ColoredBox(color: Cc.black),
+        const GridBackground(),
         if (services != null) AppScope(services: services, child: child!) else child!,
       ]),
       home: _Startup(onReady: (s) => setState(() => _services = s)),

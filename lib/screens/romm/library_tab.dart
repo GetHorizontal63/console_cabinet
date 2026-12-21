@@ -60,7 +60,7 @@ class _LibraryTabState extends State<LibraryTab> {
                     const Padding(
                       padding: EdgeInsets.all(12),
                       child: SizedBox.square(
-                          dimension: 24, child: CircularProgressIndicator(strokeWidth: 2, color: Xb.greenBright)),
+                          dimension: 24, child: CircularProgressIndicator(strokeWidth: 2, color: Cc.crimson)),
                     )
                   else
                     IconButton(tooltip: 'Refresh library', icon: const Icon(Icons.refresh), onPressed: _refresh),
@@ -93,7 +93,7 @@ class _LibraryTabState extends State<LibraryTab> {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Text('Refresh failed: $_refreshError',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Xb.error)),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Cc.error)),
               ),
             ),
           SliverPadding(

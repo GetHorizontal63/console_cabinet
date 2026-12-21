@@ -161,7 +161,7 @@ class _ConsoleGamesScreenState extends State<ConsoleGamesScreen> {
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel', style: TextStyle(color: Xb.textDim))),
+              child: const Text('Cancel', style: TextStyle(color: Cc.dim))),
           TextButton(onPressed: list.isEmpty ? null : () => Navigator.pop(ctx, true), child: const Text('Download')),
         ],
       ),
@@ -278,7 +278,7 @@ class _ConsoleGamesScreenState extends State<ConsoleGamesScreen> {
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [Xb.green.withValues(alpha: 0.16), Colors.transparent],
+                colors: [Cc.crimson.withValues(alpha: 0.16), Colors.transparent],
               ),
             ),
             child: SafeArea(
@@ -303,7 +303,7 @@ class _ConsoleGamesScreenState extends State<ConsoleGamesScreen> {
                                   '${owned.values.where((o) => o.here).length} on device',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: t.labelMedium?.copyWith(color: Xb.textDim),
+                          style: t.labelMedium?.copyWith(color: Cc.dim),
                         ),
                       ]),
                     ),
@@ -361,17 +361,17 @@ class _ConsoleGamesScreenState extends State<ConsoleGamesScreen> {
           if (setupMsg != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: Text(setupMsg, style: t.bodySmall?.copyWith(color: Xb.gold)),
+              child: Text(setupMsg, style: t.bodySmall?.copyWith(color: Cc.warn)),
             ),
           if (_error != null)
-            Padding(padding: const EdgeInsets.all(16), child: Text(_error!, style: const TextStyle(color: Xb.error))),
+            Padding(padding: const EdgeInsets.all(16), child: Text(_error!, style: const TextStyle(color: Cc.error))),
           if (hiddenCount > 0)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(children: [
                 Expanded(
                   child: Text('$hiddenCount unidentified ${hiddenCount == 1 ? 'game' : 'games'} hidden',
-                      style: t.labelMedium?.copyWith(color: Xb.textFaint)),
+                      style: t.labelMedium?.copyWith(color: Cc.faint)),
                 ),
                 TextButton(
                   onPressed: () async {

@@ -37,12 +37,12 @@ class DownloadsTab extends StatelessWidget {
                     icon: Icons.download)
                 : ListView(padding: const EdgeInsets.all(16), children: [
                     if (active.isNotEmpty)
-                      Text('Active (${active.length})', style: t.labelLarge?.copyWith(color: Xb.textDim)),
+                      Text('Active (${active.length})', style: t.labelLarge?.copyWith(color: Cc.dim)),
                     for (final j in active) _DownloadRow(j, onCancel: () => q.cancel(j.rom.id)),
                     if (finished.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: 12),
-                        child: Text('Finished', style: t.labelLarge?.copyWith(color: Xb.textDim)),
+                        child: Text('Finished', style: t.labelLarge?.copyWith(color: Cc.dim)),
                       ),
                     for (final j in finished) _DownloadRow(j),
                   ]),
@@ -62,10 +62,10 @@ class _DownloadRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final console = context.romm.consoleById(j.consoleId);
     final (icon, tint) = switch (j.state) {
-      JobState.running => (Icons.download, Xb.greenGlow),
-      JobState.queued => (Icons.hourglass_top, Xb.textDim),
-      JobState.done => (Icons.check_circle, Xb.greenBright),
-      JobState.failed || JobState.cancelled => (Icons.error_outline, Xb.error),
+      JobState.running => (Icons.download, Cc.crimson),
+      JobState.queued => (Icons.hourglass_top, Cc.dim),
+      JobState.done => (Icons.check_circle, Cc.crimson),
+      JobState.failed || JobState.cancelled => (Icons.error_outline, Cc.error),
     };
     final status = switch (j.state) {
       JobState.running =>
@@ -76,7 +76,7 @@ class _DownloadRow extends StatelessWidget {
       JobState.cancelled => 'Cancelled',
     };
     final t = Theme.of(context).textTheme;
-    return Glass(
+    return Plate(
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.all(12),
       onTap: () => openGameById(context, j.rom.id),
@@ -85,7 +85,7 @@ class _DownloadRow extends StatelessWidget {
           width: 44,
           height: 44,
           padding: const EdgeInsets.all(6),
-          decoration: const BoxDecoration(color: Xb.surfaceHi, borderRadius: tileRadius),
+          decoration: const BoxDecoration(color: Cc.raised, borderRadius: tileRadius),
           child: Stack(fit: StackFit.expand, children: [
             if (console != null) ConsoleIcon(console),
             Align(
@@ -104,12 +104,12 @@ class _DownloadRow extends StatelessWidget {
             Text(status,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: t.bodySmall?.copyWith(color: j.state == JobState.failed ? Xb.error : Xb.textDim)),
+                style: t.bodySmall?.copyWith(color: j.state == JobState.failed ? Cc.error : Cc.dim)),
             if (j.state == JobState.running) ...[const SizedBox(height: 6), ProgressBar(j.progress)],
           ]),
         ),
         if (onCancel != null)
-          IconButton(tooltip: 'Cancel', icon: const Icon(Icons.close, color: Xb.textDim), onPressed: onCancel),
+          IconButton(tooltip: 'Cancel', icon: const Icon(Icons.close, color: Cc.dim), onPressed: onCancel),
       ]),
     );
   }

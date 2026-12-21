@@ -94,7 +94,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
     final u = widget.u;
     final info = u.info;
     final t = Theme.of(context).textTheme;
-    final close = TextButton(onPressed: u.dismiss, child: const Text('Later', style: TextStyle(color: Xb.text)));
+    final close = TextButton(onPressed: u.dismiss, child: const Text('Later', style: TextStyle(color: Cc.text)));
     switch (u.phase) {
       case UpdatePhase.available:
         return AlertDialog(
@@ -103,7 +103,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
             Text(
               'Version ${info?.version} is out. You have ${u.currentVersion}.'
               '${(info?.sizeBytes ?? 0) > 0 ? ' Download size ${formatBytes(info!.sizeBytes)}.' : ''}',
-              style: const TextStyle(color: Xb.textDim),
+              style: const TextStyle(color: Cc.dim),
             ),
             if ((info?.notes ?? '').isNotEmpty) ...[
               const SizedBox(height: 12),
@@ -111,14 +111,14 @@ class _UpdateDialogState extends State<_UpdateDialog> {
               ConstrainedBox(
                 constraints: const BoxConstraints(maxHeight: 220),
                 child: SingleChildScrollView(
-                  child: Text(info!.notes, style: t.bodySmall?.copyWith(color: Xb.textDim)),
+                  child: Text(info!.notes, style: t.bodySmall?.copyWith(color: Cc.dim)),
                 ),
               ),
             ],
           ]),
           actions: [
             TextButton(
-                onPressed: u.skip, child: const Text('Skip this version', style: TextStyle(color: Xb.textFaint))),
+                onPressed: u.skip, child: const Text('Skip this version', style: TextStyle(color: Cc.faint))),
             close,
             XbButton('Update', u.download),
           ],
@@ -130,9 +130,9 @@ class _UpdateDialogState extends State<_UpdateDialog> {
           content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             ProgressBar(f),
             const SizedBox(height: 8),
-            Text(f == null ? 'Starting…' : '${(f * 100).toInt()}%', style: t.bodySmall?.copyWith(color: Xb.textDim)),
+            Text(f == null ? 'Starting…' : '${(f * 100).toInt()}%', style: t.bodySmall?.copyWith(color: Cc.dim)),
           ]),
-          actions: [TextButton(onPressed: u.dismiss, child: const Text('Hide', style: TextStyle(color: Xb.text)))],
+          actions: [TextButton(onPressed: u.dismiss, child: const Text('Hide', style: TextStyle(color: Cc.text)))],
         );
       case UpdatePhase.ready:
         final android = Platform.isAndroid;
@@ -147,7 +147,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
                         'your settings and downloads are kept.'
                     : 'Android needs your OK for this app to install updates. Turn on "Allow from this source", '
                         'come back, then tap Install.',
-            style: const TextStyle(color: Xb.textDim),
+            style: const TextStyle(color: Cc.dim),
           ),
           actions: [
             close,
@@ -163,9 +163,9 @@ class _UpdateDialogState extends State<_UpdateDialog> {
       case UpdatePhase.failed:
         return AlertDialog(
           title: const Text('Update failed'),
-          content: Text(u.message ?? 'Something went wrong.', style: const TextStyle(color: Xb.textDim)),
+          content: Text(u.message ?? 'Something went wrong.', style: const TextStyle(color: Cc.dim)),
           actions: [
-            TextButton(onPressed: u.dismiss, child: const Text('Close', style: TextStyle(color: Xb.text))),
+            TextButton(onPressed: u.dismiss, child: const Text('Close', style: TextStyle(color: Cc.text))),
             if (info != null) XbButton('Retry', u.download),
           ],
         );

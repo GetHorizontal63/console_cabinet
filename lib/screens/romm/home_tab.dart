@@ -140,7 +140,7 @@ class _HomeTabState extends State<HomeTab> {
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [Xb.green.withValues(alpha: 0.12), Colors.transparent],
+                colors: [Cc.crimson.withValues(alpha: 0.12), Colors.transparent],
               ),
             ),
             child: SafeArea(
@@ -156,14 +156,14 @@ class _HomeTabState extends State<HomeTab> {
                       Text(user?.username ?? 'Not connected',
                           maxLines: 1, overflow: TextOverflow.ellipsis, style: t.titleMedium),
                       Text(achievementsLabel(user?.totalEarned ?? 0),
-                          maxLines: 1, style: t.labelMedium?.copyWith(color: Xb.textDim)),
+                          maxLines: 1, style: t.labelMedium?.copyWith(color: Cc.dim)),
                     ]),
                   ),
                   if (s.refreshing)
                     const Padding(
                       padding: EdgeInsets.all(12),
                       child: SizedBox.square(
-                          dimension: 24, child: CircularProgressIndicator(strokeWidth: 2, color: Xb.greenBright)),
+                          dimension: 24, child: CircularProgressIndicator(strokeWidth: 2, color: Cc.crimson)),
                     )
                   else
                     IconButton(tooltip: 'Refresh library', icon: const Icon(Icons.refresh), onPressed: _refresh),
@@ -176,8 +176,8 @@ class _HomeTabState extends State<HomeTab> {
           Container(
             margin: const EdgeInsets.all(16),
             padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: Xb.error.withValues(alpha: 0.15), borderRadius: tileRadius),
-            child: Text(err, style: const TextStyle(color: Xb.error)),
+            decoration: BoxDecoration(color: Cc.error.withValues(alpha: 0.15), borderRadius: tileRadius),
+            child: Text(err, style: const TextStyle(color: Cc.error)),
           ),
         if (!wide && _featured.isNotEmpty) ...[
           const SectionHeader('Featured'),
@@ -212,7 +212,7 @@ class _HomeTabState extends State<HomeTab> {
           const Padding(
             padding: EdgeInsets.all(16),
             child: Text('No games found for the supported consoles on this server.',
-                style: TextStyle(color: Xb.textDim)),
+                style: TextStyle(color: Cc.dim)),
           ),
         const SizedBox(height: 24),
       ];
@@ -326,13 +326,13 @@ class _DashTile extends StatelessWidget {
                 right: 12,
                 bottom: 12,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  if (label != null) Text(label!.toUpperCase(), style: t.labelSmall?.copyWith(color: Xb.greenGlow)),
+                  if (label != null) Text(label!.toUpperCase(), style: t.labelSmall?.copyWith(color: Cc.crimson)),
                   Text(rom.name,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: (label != null ? t.titleLarge : t.titleSmall)?.copyWith(color: Colors.white)),
                   Text(g.subtitle(rom.platformName) ?? '',
-                      maxLines: 1, style: t.labelSmall?.copyWith(color: Xb.textDim)),
+                      maxLines: 1, style: t.labelSmall?.copyWith(color: Cc.dim)),
                   if (job != null) ...[const SizedBox(height: 6), ProgressBar(job.progress)],
                 ]),
               ),
@@ -389,17 +389,17 @@ class _HeroCard extends StatelessWidget {
                       style: t.titleMedium?.copyWith(color: Colors.white)),
                   const SizedBox(height: 6),
                   Row(children: [
-                    const Icon(Icons.play_arrow, size: 16, color: Xb.greenGlow),
+                    const Icon(Icons.play_arrow, size: 16, color: Cc.crimson),
                     const SizedBox(width: 6),
                     Flexible(
                       child: Text(rom.platformName,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: t.labelMedium?.copyWith(color: Xb.textDim)),
+                          style: t.labelMedium?.copyWith(color: Cc.dim)),
                     ),
                     if (rom.user.completion > 0) ...[
                       const SizedBox(width: 6),
-                      Pill('${rom.user.completion}%', color: Xb.green.withValues(alpha: 0.6)),
+                      Pill('${rom.user.completion}%', color: Cc.crimson.withValues(alpha: 0.6)),
                     ],
                   ]),
                 ]),

@@ -111,7 +111,7 @@ Widget _tabIcon(_Tab t, Color color, int active, bool selected) {
   final icon = Icon(selected ? t.selectedIcon : t.icon, color: color);
   if (t != _Tab.downloads || active == 0) return icon;
   return Badge(
-    backgroundColor: Xb.greenBright,
+    backgroundColor: Cc.crimson,
     textColor: Colors.black,
     label: Text('$active'),
     child: icon,
@@ -128,8 +128,8 @@ class _BottomBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: glass(
-        radius: const BorderRadius.vertical(top: Radius.circular(22)),
+      decoration: plate(
+        radius: tileRadius,
         strength: 1.2,
       ).copyWith(color: const Color(0xE6080B09)),
       child: SafeArea(
@@ -143,14 +143,14 @@ class _BottomBar extends StatelessWidget {
                   onTap: () => onTab(t),
                   radius: 40,
                   child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    _tabIcon(t, t == tab ? Colors.white : Xb.textFaint, active, t == tab),
+                    _tabIcon(t, t == tab ? Colors.white : Cc.faint, active, t == tab),
                     const SizedBox(height: 2),
                     Text(t.label,
                         maxLines: 1,
                         style: Theme.of(context)
                             .textTheme
                             .labelSmall
-                            ?.copyWith(color: t == tab ? Colors.white : Xb.textFaint)),
+                            ?.copyWith(color: t == tab ? Colors.white : Cc.faint)),
                   ]),
                 ),
               ),
@@ -201,7 +201,7 @@ class _TopBarState extends State<_TopBar> {
         child: Container(
           height: 56,
           padding: const EdgeInsets.symmetric(horizontal: 12),
-          decoration: glass(radius: BorderRadius.circular(22)),
+          decoration: plate(),
           child: Row(children: [
             GestureDetector(
               onTap: () => widget.onTab(_Tab.profile),
@@ -221,11 +221,11 @@ class _TopBarState extends State<_TopBar> {
                         child: Row(children: [
                           Text(tab.label,
                               style: t.titleMedium
-                                  ?.copyWith(color: tab == widget.tab ? Colors.white : Xb.textFaint)),
+                                  ?.copyWith(color: tab == widget.tab ? Colors.white : Cc.faint)),
                           if (tab == _Tab.downloads && widget.active > 0) ...[
                             const SizedBox(width: 6),
                             Badge(
-                              backgroundColor: Xb.greenBright,
+                              backgroundColor: Cc.crimson,
                               textColor: Colors.black,
                               label: Text('${widget.active}'),
                             ),
@@ -240,7 +240,7 @@ class _TopBarState extends State<_TopBar> {
               IconButton(tooltip: 'Search', icon: const Icon(Icons.search), onPressed: () => openSearch(context)),
             if (s.connected)
               Text(achievementsLabel(s.user?.totalEarned ?? 0),
-                  maxLines: 1, style: t.labelLarge?.copyWith(color: Xb.textDim)),
+                  maxLines: 1, style: t.labelLarge?.copyWith(color: Cc.dim)),
             const SizedBox(width: 18),
             Text(clock, style: t.titleMedium),
           ]),

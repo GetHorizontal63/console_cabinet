@@ -61,7 +61,7 @@ class _ConsoleSettingsScreenState extends State<ConsoleSettingsScreen> {
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [Xb.green.withValues(alpha: 0.16), Colors.transparent],
+                colors: [Cc.crimson.withValues(alpha: 0.16), Colors.transparent],
               ),
             ),
             child: SafeArea(
@@ -79,7 +79,7 @@ class _ConsoleSettingsScreenState extends State<ConsoleSettingsScreen> {
                   ),
                   const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 16),
-                    child: Text('Console settings', style: TextStyle(color: Xb.textDim)),
+                    child: Text('Console settings', style: TextStyle(color: Cc.dim)),
                   ),
                 ]),
               ),
@@ -93,7 +93,7 @@ class _ConsoleSettingsScreenState extends State<ConsoleSettingsScreen> {
               Text('Current: ${s.folderFor(c)}', style: t.titleSmall),
               const SizedBox(height: 12),
               if (cfg.customDir == null) ...[
-                Text('Sub-folder inside your ROMs folder', style: t.bodySmall?.copyWith(color: Xb.textDim)),
+                Text('Sub-folder inside your ROMs folder', style: t.bodySmall?.copyWith(color: Cc.dim)),
                 const SizedBox(height: 6),
                 ValueListenableBuilder(
                   valueListenable: _folder,
@@ -126,7 +126,7 @@ class _ConsoleSettingsScreenState extends State<ConsoleSettingsScreen> {
                 XbSecondaryButton('Use a different folder', pickFolder, icon: Icons.folder_open),
               ] else ...[
                 Text('This console uses its own folder: ${cfg.customDir}',
-                    style: t.bodySmall?.copyWith(color: Xb.textDim)),
+                    style: t.bodySmall?.copyWith(color: Cc.dim)),
                 const SizedBox(height: 8),
                 Row(children: [
                   XbSecondaryButton('Change', pickFolder, icon: Icons.folder_open),
@@ -160,7 +160,7 @@ class _ConsoleSettingsScreenState extends State<ConsoleSettingsScreen> {
                   'Matched to: ${matched == null ? 'nothing' : '${matched.name} (${matched.slug}, ${matched.romCount} games)'}',
                   style: t.titleSmall),
               Text(cfg.platformIdOverride == null ? 'Matched automatically by slug' : 'Chosen manually',
-                  style: t.bodySmall?.copyWith(color: Xb.textDim)),
+                  style: t.bodySmall?.copyWith(color: Cc.dim)),
               const SizedBox(height: 8),
               PopupMenuButton<int>(
                 tooltip: 'Choose platform',

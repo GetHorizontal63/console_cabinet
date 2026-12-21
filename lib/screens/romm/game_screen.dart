@@ -30,7 +30,7 @@ class _GameScreenState extends State<GameScreen> {
   bool _syncing = false;
   RomUserProps? _props;
   int? _propsFor;
-  GamePalette? _pal;
+  Accent? _pal;
   String? _palFor;
 
   @override
@@ -104,7 +104,7 @@ class _GameScreenState extends State<GameScreen> {
   void _loadPalette(String? cover, String? maker) {
     if (_palFor == cover && _pal != null) return;
     _palFor = cover;
-    _pal = GamePalette.forMaker(maker);
+    _pal = Accent.forMaker(maker);
     paletteFor(context.romm, cover, maker).then((p) {
       if (mounted && _palFor == cover) setState(() => _pal = p);
     });
@@ -146,7 +146,7 @@ class _GameScreenState extends State<GameScreen> {
       );
 
       final backdrop = Stack(fit: StackFit.expand, children: [
-        GlassBackground(palette: pal),
+        GridBackground(palette: pal),
         BlurredArt(cover, sigma: 30, opacity: 0.6),
         DecoratedBox(
           decoration: BoxDecoration(
@@ -215,7 +215,7 @@ class _GameScreenState extends State<GameScreen> {
           sliderTheme: SliderThemeData(
             thumbColor: pal.primary,
             activeTrackColor: pal.primary.withValues(alpha: 0.75),
-            inactiveTrackColor: Xb.surfaceTop,
+            inactiveTrackColor: Cc.line,
           ),
           textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: pal.primary)),
         ),
@@ -243,7 +243,7 @@ class _GameView {
   final List<Rom> versions;
   final Console? console;
   final String? cover;
-  final GamePalette pal;
+  final Accent pal;
   final Ownership own;
   final RomUserProps props;
 
@@ -257,7 +257,7 @@ class _GameView {
 
   Widget _label(BuildContext context, String t) => Padding(
         padding: const EdgeInsets.only(bottom: 6),
-        child: Text(t, style: Theme.of(context).textTheme.labelLarge?.copyWith(color: Xb.textDim)),
+        child: Text(t, style: Theme.of(context).textTheme.labelLarge?.copyWith(color: Cc.dim)),
       );
 
   Widget titleBlock(BuildContext context, bool compact) {
@@ -283,13 +283,13 @@ class _GameView {
             if (console != null) ...[ConsoleIcon(console!, size: 20), const SizedBox(width: 6)],
             Flexible(
               child: Text(rom.platformName,
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: t.labelMedium?.copyWith(color: Xb.textDim)),
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: t.labelMedium?.copyWith(color: Cc.dim)),
             ),
           ]),
           Text(rom.name, maxLines: 3, overflow: TextOverflow.ellipsis, style: titleStyle),
           const SizedBox(height: 4),
           Text([if (rom.releaseYear != null) '${rom.releaseYear}', ...rom.developers.take(1)].join(' · '),
-              maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall?.copyWith(color: Xb.textDim)),
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall?.copyWith(color: Cc.dim)),
           const SizedBox(height: 8),
           Wrap(spacing: 6, runSpacing: 6, children: [
             Pill(formatBytes(rom.sizeBytes)),
@@ -309,7 +309,7 @@ class _GameView {
     final c = console;
     Widget main;
     if (c == null) {
-      main = const Text("This console isn't one of the supported download targets.", style: TextStyle(color: Xb.gold));
+      main = const Text("This console isn't one of the supported download targets.", style: TextStyle(color: Cc.warn));
     } else if (job != null) {
       main = Row(children: [
         Expanded(
@@ -330,7 +330,7 @@ class _GameView {
         if (s.store.installedFor(rom.id) != null)
           IconButton(
             tooltip: 'Delete from device',
-            icon: const Icon(Icons.delete, color: Xb.textDim),
+            icon: const Icon(Icons.delete, color: Cc.dim),
             onPressed: () => _confirmDelete(context),
           ),
       ]);
@@ -363,7 +363,7 @@ class _GameView {
           if (c != null) ...[
             const SizedBox(height: 10),
             Text('Saves to ${s.folderFor(c)}${s.unzipFor(c) ? ' · unzips archives' : ''}',
-                style: t.bodySmall?.copyWith(color: Xb.textFaint)),
+                style: t.bodySmall?.copyWith(color: Cc.faint)),
           ],
           const SizedBox(height: 10),
           XbSecondaryButton('Mark as played now', () {
@@ -373,7 +373,7 @@ class _GameView {
           if (toast != null) ...[
             const SizedBox(height: 10),
             Text(toast,
-                style: t.bodySmall?.copyWith(color: toast.startsWith("Couldn't") ? Xb.error : pal.primary)),
+                style: t.bodySmall?.copyWith(color: toast.startsWith("Couldn't") ? Cc.error : pal.primary)),
           ],
         ]),
       ),
@@ -390,9 +390,9 @@ class _GameView {
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel', style: TextStyle(color: Xb.textDim))),
+              child: const Text('Cancel', style: TextStyle(color: Cc.dim))),
           TextButton(
-              onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete', style: TextStyle(color: Xb.error))),
+              onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete', style: TextStyle(color: Cc.error))),
         ],
       ),
     );
@@ -409,7 +409,7 @@ class _GameView {
     return [
       _header(context, 'Versions (${versions.length})'),
       for (final v in versions)
-        Glass(
+        Plate(
           margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
           padding: const EdgeInsets.all(12),
           strength: v.id == rom.id ? 1.8 : 1,
@@ -417,7 +417,7 @@ class _GameView {
           onTap: () => state._set(() => state._selectedId = v.id),
           child: Row(children: [
             Icon(v.id == rom.id ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                color: v.id == rom.id ? Colors.white : Xb.textFaint),
+                color: v.id == rom.id ? Colors.white : Cc.faint),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -428,7 +428,7 @@ class _GameView {
                     formatBytes(v.sizeBytes),
                     if (v.multiFile) '${v.files.length} files',
                   ].join(' · '),
-                  style: t.labelSmall?.copyWith(color: Xb.textDim),
+                  style: t.labelSmall?.copyWith(color: Cc.dim),
                 ),
               ]),
             ),
@@ -441,7 +441,7 @@ class _GameView {
   List<Widget> tracking(BuildContext context) {
     return [
       _header(context, 'Game tracking'),
-      Glass(
+      Plate(
         margin: const EdgeInsets.symmetric(horizontal: 16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Wrap(spacing: 8, runSpacing: 8, children: [
@@ -523,7 +523,7 @@ class _GameView {
           rom.raId == null
               ? "RomM hasn't matched this game to RetroAchievements."
               : 'No achievements listed for this game.',
-          style: const TextStyle(color: Xb.textDim),
+          style: const TextStyle(color: Cc.dim),
         ),
       ));
       return out;
@@ -532,14 +532,14 @@ class _GameView {
     final pts = earnedList.fold<int>(0, (a, x) => a + x.points);
     final allPts = rom.achievements.fold<int>(0, (a, x) => a + x.points);
     final n = rom.achievements.length;
-    out.add(Glass(
+    out.add(Plate(
       margin: const EdgeInsets.symmetric(horizontal: 16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('${earnedList.length} of $n unlocked', style: t.titleMedium),
-              Text('$pts / $allPts points', style: t.bodySmall?.copyWith(color: Xb.textDim)),
+              Text('$pts / $allPts points', style: t.bodySmall?.copyWith(color: Cc.dim)),
             ]),
           ),
           Text('${earnedList.length * 100 ~/ n}%', style: t.titleLarge?.copyWith(color: pal.primary)),
@@ -550,12 +550,12 @@ class _GameView {
           minHeight: 6,
           borderRadius: BorderRadius.circular(3),
           color: pal.primary,
-          backgroundColor: Xb.surfaceTop,
+          backgroundColor: Cc.line,
         ),
         if (user?.raUsername == null) ...[
           const SizedBox(height: 10),
           Text('Link your RetroAchievements username in Profile to track unlocks.',
-              style: t.bodySmall?.copyWith(color: Xb.gold)),
+              style: t.bodySmall?.copyWith(color: Cc.warn)),
         ],
       ]),
     ));
@@ -579,7 +579,7 @@ class _GameView {
               Wrap(spacing: 6, runSpacing: 6, children: [for (final g in rom.genres) Pill(g)]),
               const SizedBox(height: 10),
             ],
-            if (summary != null) Text(summary, style: t.bodyMedium?.copyWith(color: Xb.textDim)),
+            if (summary != null) Text(summary, style: t.bodyMedium?.copyWith(color: Cc.dim)),
           ]),
         ),
       ],
@@ -597,7 +597,7 @@ class _GameView {
               child: AspectRatio(
                 aspectRatio: 16 / 10,
                 child: RommImage(s.client?.resolveAsset(rom.screenshots[i]),
-                    placeholder: Container(color: Xb.surfaceHi)),
+                    placeholder: Container(color: Cc.raised)),
               ),
             ),
           ),
@@ -610,7 +610,7 @@ class _GameView {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             child: Row(children: [
               Expanded(child: Text(f.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall)),
-              Text(formatBytes(f.size), style: t.bodySmall?.copyWith(color: Xb.textDim)),
+              Text(formatBytes(f.size), style: t.bodySmall?.copyWith(color: Cc.dim)),
             ]),
           ),
       ],
@@ -623,7 +623,7 @@ class _Note extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) => Glass(
+  Widget build(BuildContext context) => Plate(
         padding: const EdgeInsets.all(10),
         child: SizedBox(width: double.infinity, child: Text(text, style: Theme.of(context).textTheme.bodySmall)),
       );
@@ -650,7 +650,7 @@ class _StarRating extends StatelessWidget {
                     : half
                         ? Icons.star_half
                         : Icons.star_border,
-                color: Xb.gold,
+                color: Cc.warn,
               ),
               onPressed: () => onChanged(full
                   ? i * 2 - 1
@@ -662,7 +662,7 @@ class _StarRating extends StatelessWidget {
         if (value > 0)
           Padding(
             padding: const EdgeInsets.only(left: 8),
-            child: Text('${value / 2}', style: const TextStyle(color: Xb.textDim)),
+            child: Text('${value / 2}', style: const TextStyle(color: Cc.dim)),
           ),
       ]);
 }
@@ -694,7 +694,7 @@ class _CommitSliderState extends State<_CommitSlider> {
     final t = Theme.of(context).textTheme;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
-        Text(widget.label, style: t.labelLarge?.copyWith(color: Xb.textDim)),
+        Text(widget.label, style: t.labelLarge?.copyWith(color: Cc.dim)),
         const Spacer(),
         Text(widget.format(_local.round()), style: t.labelLarge),
       ]),
@@ -716,7 +716,7 @@ class _AchievementRow extends StatelessWidget {
   final Achievement a;
   final String? earnedDate;
   final bool hardcore;
-  final GamePalette pal;
+  final Accent pal;
 
   @override
   Widget build(BuildContext context) {
@@ -724,7 +724,7 @@ class _AchievementRow extends StatelessWidget {
     final unlocked = earnedDate != null;
     final img = s.client?.resolveAsset(unlocked ? a.badgeUrl : (a.badgeLockedUrl ?? a.badgeUrl));
     final t = Theme.of(context).textTheme;
-    return Glass(
+    return Plate(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
       padding: const EdgeInsets.all(10),
       child: Row(children: [
@@ -733,12 +733,12 @@ class _AchievementRow extends StatelessWidget {
           child: ClipRRect(
             borderRadius: BorderRadius.circular(4),
             child: Stack(fit: StackFit.expand, children: [
-              Container(color: Xb.surfaceTop),
+              Container(color: Cc.line),
               if (img != null) RommImage(img, grayscale: !unlocked),
               if (!unlocked)
                 const Align(
                   alignment: Alignment.bottomRight,
-                  child: Padding(padding: EdgeInsets.all(2), child: Icon(Icons.lock, size: 16, color: Xb.textDim)),
+                  child: Padding(padding: EdgeInsets.all(2), child: Icon(Icons.lock, size: 16, color: Cc.dim)),
                 ),
             ]),
           ),
@@ -746,9 +746,9 @@ class _AchievementRow extends StatelessWidget {
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(a.title, style: t.titleSmall?.copyWith(color: unlocked ? Xb.text : Xb.textDim)),
+            Text(a.title, style: t.titleSmall?.copyWith(color: unlocked ? Cc.text : Cc.dim)),
             Text(a.description,
-                maxLines: 2, overflow: TextOverflow.ellipsis, style: t.bodySmall?.copyWith(color: Xb.textDim)),
+                maxLines: 2, overflow: TextOverflow.ellipsis, style: t.bodySmall?.copyWith(color: Cc.dim)),
             if (unlocked)
               Text(
                 'Unlocked ${earnedDate!.length > 10 ? earnedDate!.substring(0, 10) : earnedDate}'
@@ -760,7 +760,7 @@ class _AchievementRow extends StatelessWidget {
         const SizedBox(width: 12),
         Text('${a.points} pts',
             style: t.labelMedium?.copyWith(
-                fontWeight: FontWeight.bold, color: unlocked ? pal.primary : Xb.textFaint)),
+                fontWeight: FontWeight.bold, color: unlocked ? pal.primary : Cc.faint)),
       ]),
     );
   }

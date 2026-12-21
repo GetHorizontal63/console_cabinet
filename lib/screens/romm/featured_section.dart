@@ -19,13 +19,13 @@ class FeaturedCard extends StatefulWidget {
 }
 
 class _FeaturedCardState extends State<FeaturedCard> {
-  GamePalette? _pal;
+  Accent? _pal;
   String? _for;
 
   void _loadPalette(String? cover, String? maker) {
     if (_for == cover && _pal != null) return;
     _for = cover;
-    _pal = GamePalette.forMaker(maker);
+    _pal = Accent.forMaker(maker);
     paletteFor(context.romm, cover, maker).then((p) {
       if (mounted && _for == cover) setState(() => _pal = p);
     });

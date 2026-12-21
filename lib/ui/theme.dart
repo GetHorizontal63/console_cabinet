@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -48,6 +50,144 @@ class CcType {
 
   /// Tiny catalogue codes in the margins of the grid.
   static TextStyle code({Color color = Cc.faint}) => _m(8.5, FontWeight.w500, spacing: 1.2, color: color);
+}
+
+/// Square corners everywhere: the design has no rounded tiles.
+const tileRadius = BorderRadius.zero;
+
+/// A framed panel: near-black fill behind a hairline border.
+BoxDecoration plate({
+  BorderRadius radius = tileRadius,
+  Color line = Cc.line,
+  double strength = 1,
+}) =>
+    BoxDecoration(
+      borderRadius: radius,
+      color: Color.lerp(Cc.panel, Cc.raised, (strength - 1).clamp(0.0, 1.0)),
+      border: Border.all(color: line),
+    );
+
+/// A framed panel widget. [selected] adds the crimson border and left rule.
+class Plate extends StatelessWidget {
+  const Plate({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(16),
+    this.margin,
+    this.radius = tileRadius,
+    this.strength = 1,
+    this.onTap,
+    this.selected = false,
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final EdgeInsetsGeometry? margin;
+  final BorderRadius radius;
+  final double strength;
+  final VoidCallback? onTap;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final hot = selected || strength > 1.4;
+    Widget body = Padding(padding: padding, child: child);
+    if (hot) {
+      body = DecoratedBox(
+        decoration: const BoxDecoration(border: Border(left: BorderSide(color: Cc.crimson, width: 3))),
+        child: body,
+      );
+    }
+    if (onTap != null) {
+      body = Material(
+        type: MaterialType.transparency,
+        child: InkWell(borderRadius: radius, onTap: onTap, child: body),
+      );
+    }
+    return Container(
+      margin: margin,
+      decoration: plate(radius: radius, strength: strength, line: hot ? Cc.crimson : Cc.line),
+      child: body,
+    );
+  }
+}
+
+/// Colours for a page: [primary] drives buttons and accents, [glow] and [deep]
+/// tint the black background.
+class Accent {
+  const Accent(this.primary, this.glow, this.deep);
+  final Color primary;
+  final Color glow;
+  final Color deep;
+
+  Color get onPrimary => primary.computeLuminance() > 0.55 ? Colors.black : Colors.white;
+
+  static const app = Accent(Cc.crimson, Cc.magenta, Color(0xFF2A0710));
+
+  /// Console-maker colours, used when a game has no usable cover.
+  static Accent forMaker(String? maker) => switch (maker) {
+        'Nintendo' => const Accent(Color(0xFFE4000F), Color(0xFFFF4D4D), Color(0xFF3D0005)),
+        'Sony' => const Accent(Color(0xFF0070D1), Color(0xFF3DA0FF), Color(0xFF001F45)),
+        'Microsoft' => const Accent(Color(0xFF107C10), Color(0xFF3FBF3F), Color(0xFF06290A)),
+        'Sega' => const Accent(Color(0xFF1F5FB4), Color(0xFF4F8EE8), Color(0xFF0A1C40)),
+        'Atari' => const Accent(Color(0xFFE0571B), Color(0xFFFF8A4C), Color(0xFF3D1404)),
+        'Valve' => const Accent(Color(0xFF2A82C9), Color(0xFF66C0F4), Color(0xFF0E1A28)),
+        _ => app,
+      };
+
+  /// Keeps a cover-derived accent usable for buttons and progress bars:
+  /// not muddy-dark, not washed-out white.
+  static Color readable(Color c) {
+    final hsv = HSVColor.fromColor(c.withValues(alpha: 1));
+    return hsv
+        .withSaturation(math.max(hsv.saturation, 0.35))
+        .withValue(hsv.value.clamp(0.55, 0.92))
+        .toColor();
+  }
+}
+
+/// The black page behind everything: hairline column grid, one faint accent
+/// wash in the top-left corner.
+class GridBackground extends StatelessWidget {
+  const GridBackground({super.key, this.palette = Accent.app});
+  final Accent palette;
+
+  @override
+  Widget build(BuildContext context) => RepaintBoundary(
+        child: CustomPaint(size: Size.infinite, painter: _GridPainter(palette)),
+      );
+}
+
+class _GridPainter extends CustomPainter {
+  _GridPainter(this.p);
+  final Accent p;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    canvas.drawRect(rect, Paint()..color = Cc.black);
+    final w = size.width, h = size.height;
+    final o = Offset(w * 0.08, h * 0.05);
+    final r = math.max(w, h) * 0.6;
+    canvas.drawCircle(
+      o,
+      r,
+      Paint()
+        ..shader = RadialGradient(colors: [p.deep.withValues(alpha: 0.55), p.deep.withValues(alpha: 0)])
+            .createShader(Rect.fromCircle(center: o, radius: r)),
+    );
+    final line = Paint()
+      ..color = Cc.lineFaint
+      ..strokeWidth = 1;
+    final cols = w >= 900 ? 6 : 3;
+    for (var i = 1; i < cols; i++) {
+      final x = (w * i / cols).roundToDouble() + 0.5;
+      canvas.drawLine(Offset(x, 0), Offset(x, h), line);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_GridPainter old) => old.p != p;
 }
 
 /// Black, square-cornered theme for the whole app.

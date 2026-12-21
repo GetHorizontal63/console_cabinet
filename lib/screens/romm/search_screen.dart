@@ -87,9 +87,9 @@ class _SearchScreenState extends State<SearchScreen> {
               isDense: true,
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
               enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(24), borderSide: const BorderSide(color: Xb.outline)),
+                  borderRadius: BorderRadius.circular(24), borderSide: const BorderSide(color: Cc.line)),
               focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(24), borderSide: const BorderSide(color: Xb.greenBright)),
+                  borderRadius: BorderRadius.circular(24), borderSide: const BorderSide(color: Cc.crimson)),
             ),
           ),
         ),
@@ -97,7 +97,7 @@ class _SearchScreenState extends State<SearchScreen> {
       body: RommBuilder(builder: (context) {
         return Column(children: [
           if (_error != null)
-            Padding(padding: const EdgeInsets.all(16), child: Text(_error!, style: const TextStyle(color: Xb.error))),
+            Padding(padding: const EdgeInsets.all(16), child: Text(_error!, style: const TextStyle(color: Cc.error))),
           Expanded(
             child: _loading && _results.isEmpty
                 ? const Loading()

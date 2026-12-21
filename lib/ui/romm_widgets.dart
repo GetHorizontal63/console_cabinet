@@ -50,7 +50,7 @@ class RommBuilder extends StatelessWidget {
       );
 }
 
-Color accentFor(Console? c) => GamePalette.forMaker(c?.maker).primary;
+Color accentFor(Console? c) => Accent.forMaker(c?.maker).primary;
 
 String achievementsLabel(int n) => n == 1 ? '1 achievement' : '$n achievements';
 
@@ -187,7 +187,7 @@ class Cover extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [accent.withValues(alpha: 0.85), Xb.surfaceHi],
+          colors: [accent.withValues(alpha: 0.85), Cc.raised],
         ),
       ),
       alignment: Alignment.bottomLeft,
@@ -200,7 +200,7 @@ class Cover extends StatelessWidget {
     if (url == null) return placeholder;
     return RommImage(
       url,
-      placeholder: Container(color: Xb.surfaceHi),
+      placeholder: Container(color: Cc.raised),
       error: placeholder,
     );
   }
@@ -232,7 +232,7 @@ class _ConsoleIconState extends State<ConsoleIcon> {
       _idx++;
     }
     final Widget child = _idx >= _urls.length
-        ? Icon(Icons.sports_esports, color: Xb.textDim, size: widget.size)
+        ? Icon(Icons.sports_esports, color: Cc.dim, size: widget.size)
         : RommImage(
             _urls[_idx],
             key: ValueKey(_urls[_idx]),
@@ -280,14 +280,14 @@ class OwnedElsewhereBadge extends StatelessWidget {
 }
 
 /// ON DEVICE, ON PS2 +1, or nothing.
-Widget? ownershipTag(Ownership own, {Color color = Xb.green}) {
+Widget? ownershipTag(Ownership own, {Color color = Cc.crimson}) {
   if (own.here) return StatusTag('ON DEVICE', color: color);
   if (own.elsewhere.isNotEmpty) return OwnedElsewhereBadge(own.elsewhere);
   return null;
 }
 
 class Pill extends StatelessWidget {
-  const Pill(this.text, {super.key, this.color = Xb.surfaceTop, this.textColor = Xb.text});
+  const Pill(this.text, {super.key, this.color = Cc.line, this.textColor = Cc.text});
   final String text;
   final Color color;
   final Color textColor;
@@ -317,8 +317,8 @@ class Avatar extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: Xb.green,
-        border: Border.all(color: Xb.greenGlow.withValues(alpha: 0.6), width: 2),
+        color: Cc.crimson,
+        border: Border.all(color: Cc.crimson.withValues(alpha: 0.6), width: 2),
       ),
       clipBehavior: Clip.antiAlias,
       child: url == null ? letter : RommImage(url, placeholder: letter, error: letter),
@@ -333,7 +333,7 @@ class Loading extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SizedBox(
         height: height,
-        child: const Center(child: CircularProgressIndicator(color: Xb.greenBright)),
+        child: const Center(child: CircularProgressIndicator(color: Cc.crimson)),
       );
 }
 
@@ -349,9 +349,9 @@ class EmptyState extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(32),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(icon, size: 56, color: Xb.textFaint),
+            Icon(icon, size: 56, color: Cc.faint),
             const SizedBox(height: 12),
-            Text(text, textAlign: TextAlign.center, style: const TextStyle(color: Xb.textDim)),
+            Text(text, textAlign: TextAlign.center, style: const TextStyle(color: Cc.dim)),
             if (action != null && onAction != null) ...[
               const SizedBox(height: 16),
               XbButton(action!, onAction),
@@ -386,7 +386,7 @@ class SectionHeader extends StatelessWidget {
 /// Glossy accent button.
 class XbButton extends StatelessWidget {
   const XbButton(this.text, this.onPressed,
-      {super.key, this.icon, this.color = Xb.green, this.contentColor = Colors.white, this.expand = false});
+      {super.key, this.icon, this.color = Cc.crimson, this.contentColor = Colors.white, this.expand = false});
   final String text;
   final VoidCallback? onPressed;
   final IconData? icon;
@@ -408,7 +408,7 @@ class XbButton extends StatelessWidget {
                 colors: [color.withValues(alpha: 0.95), color.withValues(alpha: 0.7)],
               )
             : null,
-        color: enabled ? null : Xb.surfaceTop,
+        color: enabled ? null : Cc.line,
         border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
       ),
       child: Material(
@@ -420,14 +420,14 @@ class XbButton extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
               if (icon != null) ...[
-                Icon(icon, size: 20, color: enabled ? contentColor : Xb.textFaint),
+                Icon(icon, size: 20, color: enabled ? contentColor : Cc.faint),
                 const SizedBox(width: 8),
               ],
               Flexible(
                 child: Text(text,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontWeight: FontWeight.w600, color: enabled ? contentColor : Xb.textFaint)),
+                    style: TextStyle(fontWeight: FontWeight.w600, color: enabled ? contentColor : Cc.faint)),
               ),
             ]),
           ),
@@ -448,10 +448,10 @@ class XbSecondaryButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final enabled = onPressed != null;
-    final fg = enabled ? Xb.text : Xb.textFaint;
+    final fg = enabled ? Cc.text : Cc.faint;
     final btn = Container(
       height: 50,
-      decoration: glass(radius: tileRadius),
+      decoration: plate(radius: tileRadius),
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(
@@ -478,7 +478,7 @@ class XbSecondaryButton extends StatelessWidget {
 
 /// Thin progress bar: determinate when [value] is known.
 class ProgressBar extends StatelessWidget {
-  const ProgressBar(this.value, {super.key, this.color = Xb.greenGlow});
+  const ProgressBar(this.value, {super.key, this.color = Cc.crimson});
   final double? value;
   final Color color;
 
@@ -621,7 +621,7 @@ class ConsoleTile extends StatelessWidget {
     final t = Theme.of(context).textTheme;
     return AspectRatio(
       aspectRatio: 1,
-      child: Glass(
+      child: Plate(
         onTap: onTap,
         padding: const EdgeInsets.all(12),
         child: Column(children: [
@@ -643,7 +643,7 @@ class ConsoleTile extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
-              style: t.titleSmall?.copyWith(color: available ? Xb.text : Xb.textFaint)),
+              style: t.titleSmall?.copyWith(color: available ? Cc.text : Cc.faint)),
           Text(
             !available
                 ? 'Not on server'
@@ -653,7 +653,7 @@ class ConsoleTile extends StatelessWidget {
                         ? '1 game'
                         : '$count games',
             maxLines: 1,
-            style: t.labelSmall?.copyWith(color: Xb.textDim),
+            style: t.labelSmall?.copyWith(color: Cc.dim),
           ),
         ]),
       ),
@@ -676,7 +676,7 @@ class ToggleRow extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(title, style: Theme.of(context).textTheme.titleSmall),
-              Text(subtitle, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Xb.textDim)),
+              Text(subtitle, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Cc.dim)),
             ]),
           ),
           const SizedBox(width: 12),
@@ -692,7 +692,7 @@ class SettingsHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(16, 22, 16, 8),
-        child: Text(text, style: Theme.of(context).textTheme.titleMedium?.copyWith(color: Xb.greenBright)),
+        child: Text(text, style: Theme.of(context).textTheme.titleMedium?.copyWith(color: Cc.crimson)),
       );
 }
 
@@ -703,7 +703,7 @@ class SettingsCard extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => Glass(
+  Widget build(BuildContext context) => Plate(
         margin: const EdgeInsets.symmetric(horizontal: 16),
         onTap: onTap,
         child: SizedBox(width: double.infinity, child: child),
@@ -732,12 +732,12 @@ class BlurredArt extends StatelessWidget {
 
 // ---------------------------------------------------------------------- palette
 
-final _paletteCache = <String, GamePalette>{};
+final _paletteCache = <String, Accent>{};
 
 /// Colours pulled from a game's cover art (accent for buttons, dark tones for the
 /// backdrop). Falls back to the console maker's colours.
-Future<GamePalette> paletteFor(RommSession s, String? coverUrl, String? maker) async {
-  final fallback = GamePalette.forMaker(maker);
+Future<Accent> paletteFor(RommSession s, String? coverUrl, String? maker) async {
+  final fallback = Accent.forMaker(maker);
   if (coverUrl == null) return fallback;
   final cached = _paletteCache[coverUrl];
   if (cached != null) return cached;
@@ -746,8 +746,8 @@ Future<GamePalette> paletteFor(RommSession s, String? coverUrl, String? maker) a
     final provider = ResizeImage(FileImage(file), width: 160);
     final scheme = await ColorScheme.fromImageProvider(provider: provider, brightness: Brightness.dark);
     final light = await ColorScheme.fromImageProvider(provider: provider);
-    final p = GamePalette(
-      GamePalette.readable(light.primary),
+    final p = Accent(
+      Accent.readable(light.primary),
       scheme.primary,
       Color.lerp(scheme.primaryContainer, Colors.black, 0.55)!,
     );

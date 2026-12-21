@@ -102,7 +102,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
           labelText: label,
           prefixIcon: Icon(icon),
           hintText: hint,
-          hintStyle: const TextStyle(color: Xb.textFaint),
+          hintStyle: const TextStyle(color: Cc.faint),
         );
     return Scaffold(
       appBar: AppBar(),
@@ -111,7 +111,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Xb.green.withValues(alpha: 0.30), Colors.transparent],
+            colors: [Cc.crimson.withValues(alpha: 0.30), Colors.transparent],
           ),
         ),
         child: Align(
@@ -126,7 +126,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
                 child: Container(
                   width: 56,
                   height: 56,
-                  decoration: BoxDecoration(color: Xb.green, borderRadius: BorderRadius.circular(12)),
+                  decoration: BoxDecoration(color: Cc.crimson, borderRadius: BorderRadius.circular(12)),
                   child: const Icon(Icons.dns, color: Colors.white, size: 30),
                 ),
               ),
@@ -134,7 +134,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
               Text('Sign in to RomM', style: t.headlineLarge),
               const SizedBox(height: 8),
               Text('Connect to your own RomM server by IP address or URL to browse and download your library.',
-                  style: t.bodyMedium?.copyWith(color: Xb.textDim)),
+                  style: t.bodyMedium?.copyWith(color: Cc.dim)),
               const SizedBox(height: 18),
               TextField(
                 controller: _url,
@@ -188,17 +188,17 @@ class _ConnectScreenState extends State<ConnectScreen> {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('Allow a self-signed certificate', style: t.titleSmall),
                     Text('Only for this server, for HTTPS on your own network',
-                        style: t.bodySmall?.copyWith(color: Xb.textDim)),
+                        style: t.bodySmall?.copyWith(color: Cc.dim)),
                   ]),
                 ),
                 Switch(value: _trust, onChanged: (v) => setState(() => _trust = v)),
               ]),
               const SizedBox(height: 8),
               Text('Your password or token is stored in the system keystore.',
-                  style: t.bodySmall?.copyWith(color: Xb.textFaint)),
+                  style: t.bodySmall?.copyWith(color: Cc.faint)),
               if (_error != null) ...[
                 const SizedBox(height: 12),
-                Text(_error!, style: t.bodyMedium?.copyWith(color: Xb.error)),
+                Text(_error!, style: t.bodyMedium?.copyWith(color: Cc.error)),
               ],
               const SizedBox(height: 16),
               ListenableBuilder(

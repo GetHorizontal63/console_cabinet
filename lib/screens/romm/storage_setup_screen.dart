@@ -49,16 +49,16 @@ class _StorageSetupScreenState extends State<StorageSetupScreen> {
                 'Pick your emulation ROMs folder (for example Internal/ROMs). Each console gets its own ES-DE style '
                 'sub-folder, so PSP games land in ROMs/psp. You can point any console at a different folder later '
                 'in Profile → Consoles.',
-                style: t.bodyMedium?.copyWith(color: Xb.textDim),
+                style: t.bodyMedium?.copyWith(color: Cc.dim),
               ),
               const SizedBox(height: 20),
-              Glass(
+              Plate(
                 child: Row(children: [
-                  Icon(Icons.folder, size: 32, color: chosen ? Xb.greenBright : Xb.textFaint),
+                  Icon(Icons.folder, size: 32, color: chosen ? Cc.crimson : Cc.faint),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('ROMs folder', style: t.labelMedium?.copyWith(color: Xb.textDim)),
+                      Text('ROMs folder', style: t.labelMedium?.copyWith(color: Cc.dim)),
                       Text(chosen ? s.store.romsRoot : 'Not selected (suggested: ${s.store.romsRoot})',
                           style: t.titleMedium),
                     ]),
@@ -92,7 +92,7 @@ class _StorageSetupScreenState extends State<StorageSetupScreen> {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 textAlign: TextAlign.end,
-                                style: t.bodySmall?.copyWith(color: Xb.textDim)),
+                                style: t.bodySmall?.copyWith(color: Cc.dim)),
                           ),
                         ]),
                       ),

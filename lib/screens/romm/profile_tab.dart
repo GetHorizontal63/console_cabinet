@@ -88,7 +88,7 @@ class _ProfileTabState extends State<ProfileTab> {
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [Xb.green.withValues(alpha: 0.30), Colors.transparent],
+                colors: [Cc.crimson.withValues(alpha: 0.30), Colors.transparent],
               ),
             ),
             child: SafeArea(
@@ -112,12 +112,12 @@ class _ProfileTabState extends State<ProfileTab> {
                                 ].join(' · '),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: t.bodySmall?.copyWith(color: Xb.textDim),
+                                style: t.bodySmall?.copyWith(color: Cc.dim),
                               ),
                               Text(s.store.serverUrl,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: t.bodySmall?.copyWith(color: Xb.textFaint)),
+                                  style: t.bodySmall?.copyWith(color: Cc.faint)),
                             ]),
                           ),
                         ]),
@@ -133,7 +133,7 @@ class _ProfileTabState extends State<ProfileTab> {
                     : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text('Profile & settings', style: t.headlineMedium),
                         const SizedBox(height: 8),
-                        Text('Not connected to a RomM server.', style: t.bodyMedium?.copyWith(color: Xb.textDim)),
+                        Text('Not connected to a RomM server.', style: t.bodyMedium?.copyWith(color: Cc.dim)),
                         const SizedBox(height: 12),
                         XbButton('Connect to RomM', widget.onConnect, icon: Icons.dns),
                       ]),
@@ -146,7 +146,7 @@ class _ProfileTabState extends State<ProfileTab> {
             SettingsCard(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('RomM pulls your unlocks from RetroAchievements. Link your username, then sync to refresh progress.',
-                    style: t.bodySmall?.copyWith(color: Xb.textDim)),
+                    style: t.bodySmall?.copyWith(color: Cc.dim)),
                 const SizedBox(height: 10),
                 TextField(
                   controller: _ra,
@@ -177,8 +177,8 @@ class _ProfileTabState extends State<ProfileTab> {
                     child: Text(_raMsg!,
                         style: t.bodySmall?.copyWith(
                             color: _raMsg!.startsWith("Couldn't") || _raMsg!.startsWith('Sync failed')
-                                ? Xb.error
-                                : Xb.greenBright)),
+                                ? Cc.error
+                                : Cc.crimson)),
                   ),
               ]),
             ),
@@ -188,18 +188,18 @@ class _ProfileTabState extends State<ProfileTab> {
           SettingsCard(
             onTap: _pickRomsRoot,
             child: Row(children: [
-              const Icon(Icons.folder, color: Xb.greenBright),
+              const Icon(Icons.folder, color: Cc.crimson),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('ROMs folder', style: t.titleSmall),
                   Text(
                     s.store.hasRomsRoot ? s.store.romsRoot : 'Not set: using ${s.store.romsRoot}. Tap to choose.',
-                    style: t.bodySmall?.copyWith(color: Xb.textDim),
+                    style: t.bodySmall?.copyWith(color: Cc.dim),
                   ),
                 ]),
               ),
-              Text('Change', style: t.labelLarge?.copyWith(color: Xb.greenBright)),
+              Text('Change', style: t.labelLarge?.copyWith(color: Cc.crimson)),
             ]),
           ),
           if (HostOs.current == HostOs.windows) ...[
@@ -207,15 +207,15 @@ class _ProfileTabState extends State<ProfileTab> {
             SettingsCard(
               onTap: _pickInstallRoot,
               child: Row(children: [
-                const Icon(Icons.apps, color: Xb.greenBright),
+                const Icon(Icons.apps, color: Cc.crimson),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('Emulator install folder', style: t.titleSmall),
-                    Text(services.settings.installRoot, style: t.bodySmall?.copyWith(color: Xb.textDim)),
+                    Text(services.settings.installRoot, style: t.bodySmall?.copyWith(color: Cc.dim)),
                   ]),
                 ),
-                Text('Change', style: t.labelLarge?.copyWith(color: Xb.greenBright)),
+                Text('Change', style: t.labelLarge?.copyWith(color: Cc.crimson)),
               ]),
             ),
           ],
@@ -245,7 +245,7 @@ class _ProfileTabState extends State<ProfileTab> {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('Catalog from ${services.catalog.updated}', style: t.titleSmall),
-                  Text('Source: $origin', style: t.bodySmall?.copyWith(color: Xb.textDim)),
+                  Text('Source: $origin', style: t.bodySmall?.copyWith(color: Cc.dim)),
                 ]),
               ),
               IconButton(
@@ -276,7 +276,7 @@ class _ProfileTabState extends State<ProfileTab> {
               'releases, and firmware only where the console maker publishes it. Console Cabinet never downloads '
               'games, keys or BIOS files from the internet: those come from consoles you own, or from your own '
               'RomM server.',
-              style: t.bodySmall?.copyWith(color: Xb.textDim),
+              style: t.bodySmall?.copyWith(color: Cc.dim),
             ),
           ),
 
@@ -302,11 +302,11 @@ class _Stat extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    return Glass(
+    return Plate(
       padding: const EdgeInsets.all(14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.headlineMedium),
-        Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.labelSmall?.copyWith(color: Xb.textDim)),
+        Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.labelSmall?.copyWith(color: Cc.dim)),
       ]),
     );
   }
@@ -333,7 +333,7 @@ class _UpdatesCard extends StatelessWidget {
     return SettingsCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('Version ${u.currentVersion}', style: t.titleSmall),
-        Text(text, style: t.bodySmall?.copyWith(color: u.phase == UpdatePhase.failed ? Xb.error : Xb.textDim)),
+        Text(text, style: t.bodySmall?.copyWith(color: u.phase == UpdatePhase.failed ? Cc.error : Cc.dim)),
         const SizedBox(height: 10),
         XbSecondaryButton(
           pending ? 'View update' : 'Check for updates',
@@ -372,7 +372,7 @@ class _ConsoleRow extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(c.name, style: t.titleSmall?.copyWith(color: cfg.enabled ? Xb.text : Xb.textFaint)),
+              Text(c.name, style: t.titleSmall?.copyWith(color: cfg.enabled ? Cc.text : Cc.faint)),
               Text(
                 [
                   s.folderFor(c),
@@ -381,11 +381,11 @@ class _ConsoleRow extends StatelessWidget {
                 ].join(' · '),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: t.bodySmall?.copyWith(color: Xb.textDim),
+                style: t.bodySmall?.copyWith(color: Cc.dim),
               ),
             ]),
           ),
-          const Icon(Icons.keyboard_arrow_right, color: Xb.textFaint),
+          const Icon(Icons.keyboard_arrow_right, color: Cc.faint),
         ]),
       ),
     );

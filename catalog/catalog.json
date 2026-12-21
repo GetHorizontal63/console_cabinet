@@ -1,0 +1,276 @@
+{
+  "schema": 1,
+  "updated": "2026-12-21",
+  "consoles": [
+    { "id": "nes",     "name": "NES",              "short": "NES", "maker": "Nintendo",  "emulators": ["retroarch"],
+      "romm": { "folder": "nes", "slugs": ["nes", "famicom"] } },
+    { "id": "snes",    "name": "SNES",             "short": "SNES", "maker": "Nintendo",  "emulators": ["retroarch"],
+      "romm": { "folder": "snes", "slugs": ["snes", "sfam"] } },
+    { "id": "gb",      "name": "Game Boy",         "short": "GB", "maker": "Nintendo",  "emulators": ["retroarch"],
+      "romm": { "folder": "gb", "slugs": ["gb"] } },
+    { "id": "gbc",     "name": "Game Boy Color",   "short": "GBC", "maker": "Nintendo",  "emulators": ["retroarch"],
+      "romm": { "folder": "gbc", "slugs": ["gbc"] } },
+    { "id": "gba",     "name": "Game Boy Advance", "short": "GBA", "maker": "Nintendo",  "emulators": ["retroarch"],
+      "romm": { "folder": "gba", "slugs": ["gba"] } },
+    { "id": "n64",     "name": "Nintendo 64",      "short": "N64", "maker": "Nintendo",  "emulators": ["m64plusfz", "rmg"],
+      "romm": { "folder": "n64", "slugs": ["n64"] } },
+    { "id": "ds",      "name": "Nintendo DS",      "short": "DS", "maker": "Nintendo",  "emulators": ["melonds"],
+      "romm": { "folder": "nds", "slugs": ["nds"] } },
+    { "id": "3ds",     "name": "Nintendo 3DS",     "short": "3DS", "maker": "Nintendo",  "emulators": ["azahar"], "user_files": ["3ds_aes_keys"],
+      "romm": { "folder": "n3ds", "slugs": ["3ds", "n3ds"], "unzip": true } },
+    { "id": "gc",      "name": "GameCube",         "short": "GameCube", "maker": "Nintendo",  "emulators": ["dolphin"],
+      "romm": { "folder": "gc", "slugs": ["ngc", "gc", "gamecube"], "unzip": true } },
+    { "id": "wii",     "name": "Wii",              "short": "Wii", "maker": "Nintendo",  "emulators": ["dolphin"],
+      "romm": { "folder": "wii", "slugs": ["wii"], "unzip": true } },
+    { "id": "wiiu",    "name": "Wii U",            "short": "Wii U", "maker": "Nintendo",  "emulators": ["cemu"], "user_files": ["cemu_keys"],
+      "romm": { "folder": "wiiu", "slugs": ["wiiu"], "unzip": true } },
+    { "id": "switch",  "name": "Switch",           "short": "Switch", "maker": "Nintendo",  "emulators": ["eden", "peanuts"], "user_files": ["switch_prod_keys", "switch_title_keys", "switch_firmware"],
+      "romm": { "folder": "switch", "slugs": ["switch"], "unzip": true } },
+    { "id": "switch2", "name": "Switch 2",         "short": "Switch 2", "maker": "Nintendo",  "emulators": ["banana"], "user_files": ["switch_prod_keys", "switch_firmware"],
+      "romm": { "folder": "switch-2", "slugs": ["switch-2", "switch2", "nintendo-switch-2"], "unzip": true } },
+    { "id": "ps1",     "name": "PlayStation",      "short": "PS1", "maker": "Sony",      "emulators": ["duckstation"], "user_files": ["ps1_bios"],
+      "romm": { "folder": "psx", "slugs": ["psx", "ps", "ps1"], "unzip": true } },
+    { "id": "ps2",     "name": "PlayStation 2",    "short": "PS2", "maker": "Sony",      "emulators": ["armsx2", "pcsx2"], "user_files": ["ps2_bios"],
+      "romm": { "folder": "ps2", "slugs": ["ps2"], "unzip": true } },
+    { "id": "ps3",     "name": "PlayStation 3",    "short": "PS3", "maker": "Sony",      "emulators": ["armsx3", "rpcs3"], "firmware": ["ps3_fw"],
+      "romm": { "folder": "ps3", "slugs": ["ps3"], "unzip": true } },
+    { "id": "psp",     "name": "PSP",              "short": "PSP", "maker": "Sony",      "emulators": ["ppsspp"],
+      "romm": { "folder": "psp", "slugs": ["psp"], "unzip": true } },
+    { "id": "vita",    "name": "PS Vita",          "short": "Vita", "maker": "Sony",      "emulators": ["vita3k"], "firmware": ["vita_fw", "vita_fw_preinst"],
+      "romm": { "folder": "psvita", "slugs": ["psvita"], "unzip": true } },
+    { "id": "xbox",    "name": "Xbox",             "short": "Xbox", "maker": "Microsoft", "emulators": ["hakux", "xemu"], "user_files": ["xbox_bios", "xbox_mcpx"],
+      "romm": { "folder": "xbox", "slugs": ["xbox"], "unzip": true } },
+    { "id": "xbox360", "name": "Xbox 360",         "short": "360", "maker": "Microsoft", "emulators": ["xendroid", "xenia"],
+      "romm": { "folder": "xbox360", "slugs": ["xbox360"], "unzip": true } },
+    { "id": "genesis",   "name": "Genesis / Mega Drive", "short": "Genesis", "maker": "Sega",  "emulators": ["retroarch"],
+      "romm": { "folder": "genesis", "slugs": ["genesis", "megadrive", "genesis-slash-megadrive"] } },
+    { "id": "gamegear",  "name": "Game Gear",      "short": "Game Gear", "maker": "Sega",      "emulators": ["retroarch"],
+      "romm": { "folder": "gamegear", "slugs": ["gamegear", "gg"] } },
+    { "id": "atari2600", "name": "Atari 2600",     "short": "2600", "maker": "Atari",     "emulators": ["retroarch"],
+      "romm": { "folder": "atari2600", "slugs": ["atari2600"] } },
+    { "id": "atari5200", "name": "Atari 5200",     "short": "5200", "maker": "Atari",     "emulators": ["retroarch"],
+      "romm": { "folder": "atari5200", "slugs": ["atari5200"] } },
+    { "id": "steam",   "name": "Steam (PC games)", "short": "Steam", "maker": "Valve",     "emulators": ["gamenative"],
+      "romm": { "folder": "steam", "slugs": ["steam"] } }
+  ],
+
+  "emulators": {
+    "retroarch": {
+      "name": "RetroArch", "license": "GPL-3.0", "homepage": "https://www.retroarch.com",
+      "notes": "Install the cores you need from RetroArch's Online Updater.",
+      "android": { "source": { "type": "direct", "url": "https://buildbot.libretro.com/stable/1.22.2/android/RetroArch_aarch64.apk" } },
+      "windows": { "source": { "type": "direct", "url": "https://buildbot.libretro.com/stable/1.22.2/windows/x86_64/RetroArch.7z" }, "exe": "^retroarch\\.exe$" }
+    },
+    "m64plusfz": {
+      "name": "Mupen64Plus FZ (M64)", "license": "GPL-3.0", "homepage": "https://f-droid.org/packages/org.mupen64plusae.v3.alpha/",
+      "android": { "source": { "type": "fdroid", "package": "org.mupen64plusae.v3.alpha" } }
+    },
+    "rmg": {
+      "name": "Rosalie's Mupen GUI", "license": "GPL-3.0", "homepage": "https://github.com/Rosalie241/RMG",
+      "windows": { "source": { "type": "github_release", "repo": "Rosalie241/RMG", "asset": "^RMG-Portable-Windows64-v[0-9.]+\\.zip$" }, "exe": "^RMG\\.exe$" }
+    },
+    "melonds": {
+      "name": "melonDS", "license": "GPL-3.0", "homepage": "https://melonds.kuribo64.net",
+      "notes": "melonDS ships a free replacement BIOS, so no BIOS files are required.",
+      "android": { "source": { "type": "github_release", "repo": "rafaelvcaetano/melonDS-android", "asset": "^app-gitHub-prod-release\\.apk$" } },
+      "windows": { "source": { "type": "github_release", "repo": "melonDS-emu/melonDS", "asset": "^melonDS-[0-9.]+-windows-x86_64\\.zip$" }, "exe": "^melonDS\\.exe$" }
+    },
+    "azahar": {
+      "name": "Azahar", "license": "GPL-2.0", "homepage": "https://azahar-emu.org",
+      "android": { "source": { "type": "github_release", "repo": "azahar-emu/azahar", "asset": "^azahar-android-vanilla-[0-9.]+\\.apk$" } },
+      "windows": { "source": { "type": "github_release", "repo": "azahar-emu/azahar", "asset": "^azahar-windows-msvc-[0-9.]+\\.zip$" }, "exe": "^azahar\\.exe$", "portable_dirs": ["user"] }
+    },
+    "dolphin": {
+      "name": "Dolphin", "license": "GPL-2.0", "homepage": "https://dolphin-emu.org",
+      "android": { "source": { "type": "direct", "url": "https://dl.dolphin-emu.org/releases/2609b/dolphin-2609b.apk" } },
+      "windows": { "source": { "type": "direct", "url": "https://dl.dolphin-emu.org/releases/2609b/dolphin-2609b-x64.7z" }, "exe": "^Dolphin\\.exe$", "portable_files": ["portable.txt"] }
+    },
+    "cemu": {
+      "name": "Cemu", "license": "MPL-2.0", "homepage": "https://cemu.info",
+      "notes": "No official Android build yet.",
+      "windows": { "source": { "type": "github_release", "repo": "cemu-project/Cemu", "asset": "-windows-x64\\.zip$" }, "exe": "^Cemu\\.exe$", "portable_dirs": ["portable"] }
+    },
+    "eden": {
+      "name": "Eden", "license": "GPL-3.0", "homepage": "https://eden-emu.dev",
+      "android": { "source": { "type": "forgejo_release", "host": "git.eden-emu.dev", "repo": "eden-emu/eden", "asset": "^Eden-Android-v[0-9.]+-standard\\.apk$" } },
+      "windows": { "source": { "type": "forgejo_release", "host": "git.eden-emu.dev", "repo": "eden-emu/eden", "asset": "^Eden-Windows-v[0-9.]+-amd64-msvc-standard\\.zip$" }, "exe": "^eden\\.exe$", "portable_dirs": ["user"] }
+    },
+    "peanuts": {
+      "name": "Peanuts Native", "license": "See project", "homepage": "https://github.com/igawa6/peanuts-native", "experimental": true,
+      "android": { "source": { "type": "github_release", "repo": "igawa6/peanuts-native", "asset": "\\.apk$" } }
+    },
+    "banana": {
+      "name": "Banana Native", "license": "See project", "homepage": "https://git.eden-emu.dev/Wick3dPhant0m/BananaNative", "experimental": true,
+      "android": { "source": { "type": "forgejo_release", "host": "git.eden-emu.dev", "repo": "Wick3dPhant0m/BananaNative", "asset": "\\.apk$" } }
+    },
+    "duckstation": {
+      "name": "DuckStation", "license": "CC BY-NC-ND 4.0", "homepage": "https://www.duckstation.org",
+      "notes": "Its license forbids redistribution, so Console Cabinet only ever downloads it from the official source.",
+      "android": { "source": { "type": "play_store", "package": "com.github.stenzek.duckstation" } },
+      "windows": { "source": { "type": "github_release", "repo": "stenzek/duckstation", "tag": "latest", "asset": "^duckstation-windows-x64-release\\.zip$" }, "exe": "^duckstation-qt.*\\.exe$", "portable_files": ["portable.txt"] }
+    },
+    "armsx2": {
+      "name": "ARMSX2", "license": "GPL-3.0", "homepage": "https://github.com/ARMSX2/ARMSX2",
+      "android": { "source": { "type": "play_store", "query": "ARMSX2" } }
+    },
+    "pcsx2": {
+      "name": "PCSX2", "license": "GPL-3.0", "homepage": "https://pcsx2.net",
+      "windows": { "source": { "type": "github_release", "repo": "PCSX2/pcsx2", "asset": "^pcsx2-v[0-9.]+-windows-x64-Qt\\.7z$" }, "exe": "^pcsx2-qt\\.exe$", "portable_files": ["portable.ini"] }
+    },
+    "armsx3": {
+      "name": "ARMSX3", "license": "See project", "homepage": "https://play.google.com/store/search?q=ARMSX3&c=apps",
+      "android": { "source": { "type": "play_store", "query": "ARMSX3" } }
+    },
+    "rpcs3": {
+      "name": "RPCS3", "license": "GPL-2.0", "homepage": "https://rpcs3.net",
+      "windows": { "source": { "type": "github_release", "repo": "RPCS3/rpcs3-binaries-win", "asset": "_win64\\.7z$" }, "exe": "^rpcs3\\.exe$" }
+    },
+    "ppsspp": {
+      "name": "PPSSPP", "license": "GPL-2.0", "homepage": "https://www.ppsspp.org",
+      "android": { "source": { "type": "play_store", "package": "org.ppsspp.ppsspp" } },
+      "windows": { "source": { "type": "github_release", "repo": "hrydgard/ppsspp", "asset": "^PPSSPP-v[0-9.]+-Windows-x64\\.zip$" }, "exe": "^PPSSPPWindows64\\.exe$" }
+    },
+    "vita3k": {
+      "name": "Vita3K", "license": "GPL-2.0", "homepage": "https://vita3k.org",
+      "android": { "source": { "type": "github_release", "repo": "Vita3K/Vita3K-Android", "asset": "\\.apk$" } },
+      "windows": { "source": { "type": "github_release", "repo": "Vita3K/Vita3K", "tag": "continuous", "asset": "^windows-latest\\.zip$" }, "exe": "^Vita3K\\.exe$" }
+    },
+    "hakux": {
+      "name": "hakuX", "license": "See project", "homepage": "https://github.com/rfandango/hakuX", "experimental": true,
+      "android": { "source": { "type": "github_release", "repo": "rfandango/hakuX", "asset": "^hakuX-[0-9.]+\\.apk$" } }
+    },
+    "xemu": {
+      "name": "xemu", "license": "GPL-2.0", "homepage": "https://xemu.app",
+      "windows": { "source": { "type": "github_release", "repo": "xemu-project/xemu", "asset": "^xemu-[0-9.]+-windows-x86_64\\.zip$" }, "exe": "^xemu\\.exe$" }
+    },
+    "xendroid": {
+      "name": "XenDroid", "license": "See project", "homepage": "https://github.com/rfandango/XenDroid", "experimental": true,
+      "android": { "source": { "type": "github_release", "repo": "rfandango/XenDroid", "asset": "^XenDroid_Release_.*\\.apk$" } }
+    },
+    "xenia": {
+      "name": "Xenia", "license": "BSD-3-Clause", "homepage": "https://xenia.jp",
+      "windows": { "source": { "type": "github_release", "repo": "xenia-project/release-builds-windows", "asset": "^xenia_master\\.zip$" }, "exe": "^xenia\\.exe$" }
+    },
+    "gamenative": {
+      "name": "GameNative", "license": "See project", "homepage": "https://play.google.com/store/search?q=GameNative&c=apps",
+      "notes": "Runs PC games from your own Steam library. On Windows, use Steam itself.",
+      "android": { "source": { "type": "play_store", "query": "GameNative" } }
+    }
+  },
+
+  "firmware": {
+    "ps3_fw": {
+      "name": "PS3 System Software", "vendor": "Sony", "file": "PS3UPDAT.PUP",
+      "url": "http://dus01.ps3.update.playstation.net/update/ps3/image/us/2026_0318_a2b60b6ac1d2e49e230144345616927c/PS3UPDAT.PUP",
+      "page": "https://www.playstation.com/en-us/support/hardware/ps3/system-software/",
+      "emulators": ["rpcs3", "armsx3"],
+      "how": {
+        "windows": "In RPCS3, choose File > Install Firmware and select PS3UPDAT.PUP.",
+        "android": "In ARMSX3, use its firmware install option and select PS3UPDAT.PUP from your Downloads folder."
+      }
+    },
+    "vita_fw": {
+      "name": "PS Vita Firmware", "vendor": "Sony", "file": "PSVUPDAT.PUP",
+      "url": "http://dus01.psv.update.playstation.net/update/psv/image/2022_0209/rel_f2c7b12fe85496ec88a0391b514d6e3b/PSVUPDAT.PUP",
+      "page": "https://www.playstation.com/en-us/support/hardware/psvita/system-software/",
+      "emulators": ["vita3k"],
+      "how": {
+        "windows": "In Vita3K, choose File > Install Firmware and select PSVUPDAT.PUP.",
+        "android": "In Vita3K, use Install Firmware and select PSVUPDAT.PUP from your Downloads folder."
+      }
+    },
+    "vita_fw_preinst": {
+      "name": "PS Vita Font Package", "vendor": "Sony", "file": "PSP2UPDAT.PUP",
+      "url": "http://dus01.psp2.update.playstation.net/update/psp2/image/2019_0924/sd_8b5f60b56c3da8365b973dba570c53a5/PSP2UPDAT.PUP",
+      "page": "https://vita3k.org/quickstart.html",
+      "emulators": ["vita3k"],
+      "how": {
+        "windows": "In Vita3K, choose File > Install Firmware and select PSP2UPDAT.PUP.",
+        "android": "In Vita3K, use Install Firmware and select PSP2UPDAT.PUP from your Downloads folder."
+      }
+    }
+  },
+
+  "user_files": {
+    "switch_prod_keys": {
+      "name": "prod.keys", "validator": "switch_prod_keys", "pick": "file", "required": true,
+      "description": "Console keys used to decrypt Switch games and firmware.",
+      "how_to_dump": "Dump them from your own Switch with Lockpick_RCM.",
+      "targets": {
+        "eden":    { "windows": "user/keys/prod.keys", "android": "Open Eden and use its key install option to select this prod.keys file." },
+        "peanuts": { "android": "Open Peanuts Native and use its key install option to select this prod.keys file." },
+        "banana":  { "android": "Open Banana Native and use its key install option to select this prod.keys file." }
+      }
+    },
+    "switch_title_keys": {
+      "name": "title.keys", "validator": "switch_title_keys", "pick": "file", "required": false,
+      "description": "Per-game title keys. Only some games need them.",
+      "how_to_dump": "Dump them from your own Switch with Lockpick_RCM.",
+      "targets": {
+        "eden":    { "windows": "user/keys/title.keys", "android": "Open Eden and use its key install option to select this title.keys file." },
+        "peanuts": { "android": "Open Peanuts Native and use its key install option to select this title.keys file." }
+      }
+    },
+    "switch_firmware": {
+      "name": "Switch firmware", "validator": "switch_firmware_dir", "pick": "folder", "required": true,
+      "description": "The folder of .nca files that makes up the Switch system firmware.",
+      "how_to_dump": "Dump it from your own Switch with TegraExplorer.",
+      "targets": {
+        "eden":    { "windows": "user/nand/system/Contents/registered/", "android": "Open Eden and use its firmware install option to select this folder." },
+        "peanuts": { "android": "Open Peanuts Native and use its firmware install option to select this folder." },
+        "banana":  { "android": "Open Banana Native and use its firmware install option to select this folder." }
+      }
+    },
+    "3ds_aes_keys": {
+      "name": "aes_keys.txt", "validator": "citra_aes_keys", "pick": "file", "required": false,
+      "description": "Only needed for encrypted 3DS games.",
+      "how_to_dump": "Dump it from your own 3DS with GodMode9.",
+      "targets": {
+        "azahar": { "windows": "user/sysdata/aes_keys.txt", "android": "Copy aes_keys.txt into the sysdata folder inside Azahar's user folder." }
+      }
+    },
+    "cemu_keys": {
+      "name": "keys.txt", "validator": "cemu_keys", "pick": "file", "required": false,
+      "description": "Disc keys for your own Wii U games. Not needed for already-decrypted dumps.",
+      "how_to_dump": "Dump the keys from your own Wii U and your own discs.",
+      "targets": {
+        "cemu": { "windows": "portable/keys.txt" }
+      }
+    },
+    "ps1_bios": {
+      "name": "PS1 BIOS", "validator": "ps1_bios", "pick": "file", "required": true,
+      "description": "The 512 KB system BIOS (for example scph5501.bin).",
+      "how_to_dump": "Dump it from your own PlayStation or PS2 with a BIOS dumper.",
+      "targets": {
+        "duckstation": { "windows": "bios/", "android": "In DuckStation, open Settings > BIOS and point it to the folder containing this file." }
+      }
+    },
+    "ps2_bios": {
+      "name": "PS2 BIOS", "validator": "ps2_bios", "pick": "file", "required": true,
+      "description": "The 4 MB system BIOS.",
+      "how_to_dump": "Dump it from your own PS2 with the PCSX2 BIOS dumper.",
+      "targets": {
+        "pcsx2":  { "windows": "bios/" },
+        "armsx2": { "android": "Open ARMSX2 and use its BIOS setup option to select this file." }
+      }
+    },
+    "xbox_bios": {
+      "name": "Xbox BIOS (flash ROM)", "validator": "xbox_bios", "pick": "file", "required": true,
+      "description": "The 256 KB or 1 MB Xbox flash ROM image.",
+      "how_to_dump": "Dump it from your own Xbox.",
+      "targets": {
+        "xemu":  { "windows": "bios/", "note": "In xemu's System settings, set the Flash ROM path to this file." },
+        "hakux": { "android": "Open hakuX and use its system file setup to select this BIOS file." }
+      }
+    },
+    "xbox_mcpx": {
+      "name": "Xbox MCPX boot ROM", "validator": "xbox_mcpx", "pick": "file", "required": true,
+      "description": "The 512-byte MCPX boot ROM.",
+      "how_to_dump": "Dump it from your own Xbox.",
+      "targets": {
+        "xemu":  { "windows": "bios/", "note": "In xemu's System settings, set the MCPX Boot ROM path to this file." },
+        "hakux": { "android": "Open hakuX and use its system file setup to select this MCPX boot ROM." }
+      }
+    }
+  }
+}

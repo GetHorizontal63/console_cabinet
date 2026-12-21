@@ -1,0 +1,79 @@
+import 'models/catalog.dart';
+import 'romm/rom_download_queue.dart';
+import 'romm/romm_client.dart';
+import 'romm/romm_session.dart';
+import 'romm/romm_store.dart';
+import 'services/app_updater.dart';
+import 'services/catalog_service.dart';
+import 'services/installer.dart';
+import 'services/native_bridge.dart';
+import 'services/settings.dart';
+import 'services/user_file_importer.dart';
+
+/// Everything the screens need, created once at startup.
+class AppServices {
+  AppServices._({
+    required this.loaded,
+    required this.settings,
+    required this.catalogService,
+    required this.rommStore,
+  })  : installer = Installer(settings),
+        updater = AppUpdater(settings) {
+    session = RommSession(rommStore, () => catalog);
+    downloads = RomDownloadQueue(session);
+  }
+
+  LoadedCatalog loaded;
+  final Settings settings;
+  final CatalogService catalogService;
+  final Installer installer;
+  final AppUpdater updater;
+
+  /// The user's own RomM server: connection and saved settings, the shared
+  /// library session, and the download queue.
+  final RommStore rommStore;
+  late final RommSession session;
+  late final RomDownloadQueue downloads;
+
+  Catalog get catalog => loaded.catalog;
+  UserFileImporter get importer => UserFileImporter(catalog, settings);
+
+  static Future<AppServices> start() async {
+    NativeBridge.init();
+    final settings = await Settings.load();
+    final store = await RommStore.load();
+    final service = CatalogService();
+    final s = AppServices._(loaded: await service.load(), settings: settings, catalogService: service, rommStore: store);
+    await s.updater.init();
+    final cfg = await store.config();
+    if (cfg != null) s.session.use(RommClient(cfg));
+    return s;
+  }
+
+  /// Loads the RomM user and platforms after launch. A rejected sign-in
+  /// forgets the credentials; returns false in that case.
+  Future<bool> startSession() async {
+    if (!session.connected) return true;
+    try {
+      await session.refreshSession();
+    } on RommException catch (e) {
+      if (e.code == 401) {
+        await signOut();
+        return false;
+      }
+      session.sessionError = e.message;
+    } catch (e) {
+      session.sessionError = "Can't reach server: $e";
+    }
+    await session.rescan();
+    return true;
+  }
+
+  Future<void> signOut() async {
+    downloads.cancelAll();
+    await rommStore.signOut();
+    session.use(null);
+  }
+
+  Future<void> refreshCatalog() async => loaded = await catalogService.load();
+}

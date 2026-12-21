@@ -1,0 +1,69 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// What Console Cabinet installed, so it can show versions and launch emulators.
+class InstalledRecord {
+  InstalledRecord({required this.version, this.exePath});
+
+  factory InstalledRecord.fromJson(Map<String, dynamic> j) =>
+      InstalledRecord(version: j['version'] as String? ?? '', exePath: j['exe'] as String?);
+
+  final String version;
+
+  /// Windows: full path to the emulator's executable.
+  final String? exePath;
+
+  Map<String, dynamic> toJson() => {'version': version, if (exePath != null) 'exe': exePath};
+}
+
+class Settings {
+  Settings._(this._prefs);
+
+  static Future<Settings> load() async => Settings._(await SharedPreferences.getInstance());
+
+  final SharedPreferences _prefs;
+
+  static const _kInstallRoot = 'install_root';
+  static const _kInstalled = 'installed';
+
+  /// Windows: the folder every emulator is installed under, one subfolder each.
+  String get installRoot {
+    final saved = _prefs.getString(_kInstallRoot);
+    if (saved != null && saved.isNotEmpty) return saved;
+    final home = Platform.environment['USERPROFILE'] ?? Platform.environment['HOME'] ?? '.';
+    return p.join(home, 'ConsoleCabinet');
+  }
+
+  Future<void> setInstallRoot(String path) => _prefs.setString(_kInstallRoot, path);
+
+  static const _kCheckUpdates = 'check_updates';
+  static const _kSkippedUpdate = 'skipped_update';
+
+  /// Look for a newer Console Cabinet release at launch.
+  bool get checkUpdates => _prefs.getBool(_kCheckUpdates) ?? true;
+  Future<void> setCheckUpdates(bool v) => _prefs.setBool(_kCheckUpdates, v);
+
+  /// A version the user chose to skip; automatic checks stay quiet about it.
+  String? get skippedUpdate => _prefs.getString(_kSkippedUpdate);
+  Future<void> skipUpdate(String version) => _prefs.setString(_kSkippedUpdate, version);
+
+  Map<String, InstalledRecord> get installed {
+    final raw = _prefs.getString(_kInstalled);
+    if (raw == null) return {};
+    try {
+      final m = jsonDecode(raw) as Map<String, dynamic>;
+      return m.map((k, v) => MapEntry(k, InstalledRecord.fromJson(v as Map<String, dynamic>)));
+    } catch (_) {
+      return {};
+    }
+  }
+
+  Future<void> setInstalled(String emulatorId, InstalledRecord record) {
+    final all = installed..[emulatorId] = record;
+    return _prefs.setString(
+        _kInstalled, jsonEncode(all.map((k, v) => MapEntry(k, v.toJson()))));
+  }
+}

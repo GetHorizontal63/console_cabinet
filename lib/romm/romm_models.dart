@@ -1,0 +1,440 @@
+// Lenient parsing: RomM's schema shifts between releases (3.x to 5.x), so
+// every field is optional. Ported from romm_to_esde_downloader's Models.kt.
+
+Map<String, dynamic>? _obj(Object? v) => v is Map ? v.cast<String, dynamic>() : null;
+List<Map<String, dynamic>> _objs(Object? v) =>
+    v is List ? v.whereType<Map>().map((m) => m.cast<String, dynamic>()).toList() : const [];
+
+String? _str(Map<String, dynamic>? o, String k) {
+  final v = o?[k];
+  if (v == null) return null;
+  return v is String ? v : v.toString();
+}
+
+int? _int(Map<String, dynamic>? o, String k) {
+  final v = o?[k];
+  if (v is int) return v;
+  if (v is num) return v.toInt();
+  if (v is String) return int.tryParse(v) ?? double.tryParse(v)?.toInt();
+  return null;
+}
+
+double? _double(Map<String, dynamic>? o, String k) {
+  final v = o?[k];
+  if (v is num) return v.toDouble();
+  if (v is String) return double.tryParse(v);
+  return null;
+}
+
+bool? _bool(Map<String, dynamic>? o, String k) => o?[k] is bool ? o![k] as bool : null;
+
+List<String> _strList(Map<String, dynamic>? o, String k) {
+  final v = o?[k];
+  return v is List ? v.where((e) => e != null).map((e) => e.toString()).toList() : const [];
+}
+
+String? _nonBlank(String? s) => (s == null || s.trim().isEmpty) ? null : s;
+
+enum PlayStatus {
+  incomplete('incomplete', 'Playing / Incomplete'),
+  finished('finished', 'Finished'),
+  completed100('completed_100', '100% Completed'),
+  retired('retired', 'Retired'),
+  neverPlaying('never_playing', 'Never playing');
+
+  const PlayStatus(this.api, this.label);
+  final String api;
+  final String label;
+
+  static PlayStatus? from(String? v) => values.where((s) => s.api == v).firstOrNull;
+}
+
+class RaGameProgress {
+  RaGameProgress({
+    required this.romRaId,
+    required this.maxPossible,
+    required this.numAwarded,
+    required this.numAwardedHardcore,
+    required this.earned,
+    required this.hardcore,
+  });
+
+  final int? romRaId;
+  final int maxPossible;
+  final int numAwarded;
+  final int numAwardedHardcore;
+
+  /// Badge id -> date earned.
+  final Map<String, String> earned;
+  final Set<String> hardcore;
+}
+
+class RommUser {
+  RommUser({
+    required this.id,
+    required this.username,
+    required this.role,
+    required this.avatarPath,
+    required this.raUsername,
+    required this.raProgress,
+  });
+
+  factory RommUser.parse(Map<String, dynamic> o) {
+    final progress = _objs(_obj(o['ra_progression'])?['results']).map((r) {
+      final earnedList = _objs(r['earned_achievements']);
+      return RaGameProgress(
+        romRaId: _int(r, 'rom_ra_id'),
+        maxPossible: _int(r, 'max_possible') ?? 0,
+        numAwarded: _int(r, 'num_awarded') ?? 0,
+        numAwardedHardcore: _int(r, 'num_awarded_hardcore') ?? 0,
+        earned: {
+          for (final e in earnedList)
+            if (_str(e, 'id') != null) _str(e, 'id')!: _str(e, 'date') ?? '',
+        },
+        hardcore: {
+          for (final e in earnedList)
+            if (_str(e, 'date_hardcore') != null && _str(e, 'id') != null) _str(e, 'id')!,
+        },
+      );
+    }).toList();
+    return RommUser(
+      id: _int(o, 'id') ?? 0,
+      username: _str(o, 'username') ?? '',
+      role: _str(o, 'role') ?? '',
+      avatarPath: _nonBlank(_str(o, 'avatar_path')),
+      raUsername: _nonBlank(_str(o, 'ra_username')),
+      raProgress: progress,
+    );
+  }
+
+  final int id;
+  final String username;
+  final String role;
+  final String? avatarPath;
+  final String? raUsername;
+  final List<RaGameProgress> raProgress;
+
+  int get totalEarned => raProgress.fold(0, (a, p) => a + p.numAwarded);
+  int get masteredGames => raProgress.where((p) => p.maxPossible > 0 && p.numAwarded >= p.maxPossible).length;
+}
+
+class RommPlatform {
+  RommPlatform({
+    required this.id,
+    required this.slug,
+    required this.fsSlug,
+    required this.name,
+    required this.romCount,
+  });
+
+  factory RommPlatform.parse(Map<String, dynamic> o) => RommPlatform(
+        id: _int(o, 'id') ?? 0,
+        slug: _str(o, 'slug') ?? '',
+        fsSlug: _str(o, 'fs_slug') ?? '',
+        name: _str(o, 'display_name') ?? _str(o, 'custom_name') ?? _str(o, 'name') ?? '',
+        romCount: _int(o, 'rom_count') ?? 0,
+      );
+
+  final int id;
+  final String slug;
+  final String fsSlug;
+  final String name;
+  final int romCount;
+}
+
+/// The signed-in user's tracking data for a ROM.
+class RomUserProps {
+  const RomUserProps({
+    this.backlogged = false,
+    this.nowPlaying = false,
+    this.hidden = false,
+    this.rating = 0,
+    this.difficulty = 0,
+    this.completion = 0,
+    this.status,
+    this.lastPlayed,
+  });
+
+  factory RomUserProps.parse(Map<String, dynamic>? o) => o == null
+      ? const RomUserProps()
+      : RomUserProps(
+          backlogged: _bool(o, 'backlogged') ?? false,
+          nowPlaying: _bool(o, 'now_playing') ?? false,
+          hidden: _bool(o, 'hidden') ?? false,
+          rating: _int(o, 'rating') ?? 0,
+          difficulty: _int(o, 'difficulty') ?? 0,
+          completion: _int(o, 'completion') ?? 0,
+          status: PlayStatus.from(_str(o, 'status')),
+          lastPlayed: _str(o, 'last_played'),
+        );
+
+  final bool backlogged;
+  final bool nowPlaying;
+  final bool hidden;
+  final int rating;
+  final int difficulty;
+  final int completion;
+  final PlayStatus? status;
+  final String? lastPlayed;
+
+  RomUserProps copyWith({
+    bool? backlogged,
+    bool? nowPlaying,
+    int? rating,
+    int? difficulty,
+    int? completion,
+    PlayStatus? Function()? status,
+  }) =>
+      RomUserProps(
+        backlogged: backlogged ?? this.backlogged,
+        nowPlaying: nowPlaying ?? this.nowPlaying,
+        hidden: hidden,
+        rating: rating ?? this.rating,
+        difficulty: difficulty ?? this.difficulty,
+        completion: completion ?? this.completion,
+        status: status != null ? status() : this.status,
+        lastPlayed: lastPlayed,
+      );
+}
+
+class Achievement {
+  Achievement({
+    required this.badgeId,
+    required this.title,
+    required this.description,
+    required this.points,
+    required this.badgeUrl,
+    required this.badgeLockedUrl,
+    required this.type,
+    required this.order,
+  });
+
+  final String badgeId;
+  final String title;
+  final String description;
+  final int points;
+  final String? badgeUrl;
+  final String? badgeLockedUrl;
+  final String? type;
+  final int order;
+}
+
+/// One file of a ROM. [relPath] is its path inside the ROM's folder for
+/// multi-file ROMs, else just its name.
+class RomFile {
+  RomFile(this.id, this.name, this.size, this.relPath);
+  final int id;
+  final String name;
+  final int size;
+  final String relPath;
+}
+
+class Rom {
+  Rom({
+    required this.id,
+    required this.name,
+    required this.fsName,
+    required this.fsNameNoExt,
+    required this.fsExtension,
+    required this.platformId,
+    required this.platformSlug,
+    required this.platformName,
+    required this.sizeBytes,
+    required this.coverPath,
+    required this.coverUrl,
+    required this.multiFile,
+    required this.user,
+    this.identified = true,
+    this.summary,
+    this.genres = const [],
+    this.regions = const [],
+    this.developers = const [],
+    this.releaseYear,
+    this.releaseEpoch,
+    this.score,
+    this.raId,
+    this.achievements = const [],
+    this.files = const [],
+    this.screenshots = const [],
+    this.siblingIds = const [],
+  });
+
+  static const _metadataIds = [
+    'igdb_id', 'moby_id', 'ss_id', 'ra_id', 'launchbox_id', 'hasheous_id', 'tgdb_id',
+    'flashpoint_id', 'hltb_id', 'gamelist_id', 'sgdb_id',
+  ];
+
+  /// RomM's own flag when present, else "matched to at least one metadata source".
+  static bool _identified(Map<String, dynamic> o) {
+    final un = _bool(o, 'is_unidentified');
+    if (un != null) return !un;
+    final id = _bool(o, 'is_identified');
+    if (id != null) return id;
+    final present = _metadataIds.where(o.containsKey).toList();
+    if (present.isEmpty) return true; // server too old to tell; never hide
+    return present.any((k) => o[k] != null);
+  }
+
+  factory Rom.parse(Map<String, dynamic> o) {
+    final meta = _obj(o['metadatum']);
+    final igdb = _obj(o['igdb_metadata']);
+    final ra = _obj(o['merged_ra_metadata']);
+    final release = _int(meta, 'first_release_date') ?? _int(igdb, 'first_release_date');
+    // first_release_date is epoch millis in newer releases and seconds in older ones.
+    final releaseSec = release == null ? null : (release > 100000000000 ? release ~/ 1000 : release);
+    final rawScore = _double(meta, 'average_rating') ?? _double(igdb, 'total_rating');
+    final fsName = _str(o, 'fs_name') ?? '';
+    final romDir = [_str(o, 'fs_path'), fsName].whereType<String>().join('/').replaceAll(RegExp(r'^/+|/+$'), '');
+
+    final files = _objs(o['files'] ?? o['included_files']).map((f) {
+      final fname = _str(f, 'file_name') ?? '';
+      final full = (_str(f, 'full_path') ?? [_str(f, 'file_path'), fname].whereType<String>().join('/'))
+          .replaceAll(RegExp(r'^/+|/+$'), '');
+      final rel = romDir.isNotEmpty && full.startsWith('$romDir/') ? full.substring(romDir.length + 1) : fname;
+      return RomFile(_int(f, 'id') ?? 0, fname, _int(f, 'file_size_bytes') ?? 0, rel.isEmpty ? fname : rel);
+    }).toList();
+
+    final achievements = <Achievement>[];
+    final raw = _objs(ra?['achievements']);
+    for (var i = 0; i < raw.length; i++) {
+      final a = raw[i];
+      achievements.add(Achievement(
+        badgeId: _str(a, 'badge_id') ?? _str(a, 'ra_id') ?? '$i',
+        title: _str(a, 'title') ?? '',
+        description: _str(a, 'description') ?? '',
+        points: _int(a, 'points') ?? 0,
+        badgeUrl: _str(a, 'badge_path') ?? _str(a, 'badge_url'),
+        badgeLockedUrl: _str(a, 'badge_path_lock') ?? _str(a, 'badge_url_lock'),
+        type: _str(a, 'type'),
+        order: _int(a, 'display_order') ?? i,
+      ));
+    }
+    achievements.sort((a, b) => a.order.compareTo(b.order));
+
+    final developers = _strList(meta, 'developers');
+    final score = rawScore == null ? null : (rawScore <= 10 ? rawScore * 10 : rawScore).toInt();
+
+    return Rom(
+      id: _int(o, 'id') ?? 0,
+      name: _nonBlank(_str(o, 'name')) ?? _str(o, 'fs_name_no_tags') ?? fsName,
+      fsName: fsName,
+      fsNameNoExt: _str(o, 'fs_name_no_ext') ??
+          (fsName.contains('.') ? fsName.substring(0, fsName.lastIndexOf('.')) : fsName),
+      fsExtension: _str(o, 'fs_extension') ?? (fsName.contains('.') ? fsName.substring(fsName.lastIndexOf('.') + 1) : ''),
+      platformId: _int(o, 'platform_id') ?? 0,
+      platformSlug: _str(o, 'platform_slug') ?? '',
+      platformName: _str(o, 'platform_display_name') ?? _str(o, 'platform_name') ?? '',
+      sizeBytes: _int(o, 'fs_size_bytes') ?? _int(o, 'file_size_bytes') ?? 0,
+      coverPath: _str(o, 'path_cover_large') ?? _str(o, 'path_cover_small'),
+      coverUrl: _str(o, 'url_cover'),
+      multiFile: _bool(o, 'has_multiple_files') ?? _bool(o, 'multi') ?? false,
+      user: RomUserProps.parse(_obj(o['rom_user'])),
+      identified: _identified(o),
+      summary: _str(o, 'summary'),
+      genres: _strList(meta, 'genres'),
+      regions: _strList(o, 'regions'),
+      developers: developers.isNotEmpty ? developers : _strList(meta, 'companies'),
+      releaseYear: releaseSec == null ? null : DateTime.fromMillisecondsSinceEpoch(releaseSec * 1000, isUtc: true).year,
+      releaseEpoch: releaseSec,
+      score: (score != null && score > 0) ? score : null,
+      raId: _int(o, 'ra_id'),
+      achievements: achievements,
+      files: files,
+      screenshots: _strList(o, 'merged_screenshots'),
+      siblingIds: _objs(o['sibling_roms']).map((s) => _int(s, 'id')).whereType<int>().toList(),
+    );
+  }
+
+  final int id;
+  final String name;
+  final String fsName;
+  final String fsNameNoExt;
+  final String fsExtension;
+  final int platformId;
+  final String platformSlug;
+  final String platformName;
+  final int sizeBytes;
+  final String? coverPath;
+  final String? coverUrl;
+  final bool multiFile;
+  final RomUserProps user;
+  final bool identified;
+  final String? summary;
+  final List<String> genres;
+  final List<String> regions;
+  final List<String> developers;
+  final int? releaseYear;
+
+  /// Release date as epoch seconds (UTC).
+  final int? releaseEpoch;
+
+  /// Critic/user score normalised to 0–100.
+  final int? score;
+  final int? raId;
+  final List<Achievement> achievements;
+  final List<RomFile> files;
+  final List<String> screenshots;
+
+  /// Other versions RomM itself considers the same game on this platform.
+  final List<int> siblingIds;
+
+  Rom withUser(RomUserProps u) => Rom(
+        id: id,
+        name: name,
+        fsName: fsName,
+        fsNameNoExt: fsNameNoExt,
+        fsExtension: fsExtension,
+        platformId: platformId,
+        platformSlug: platformSlug,
+        platformName: platformName,
+        sizeBytes: sizeBytes,
+        coverPath: coverPath,
+        coverUrl: coverUrl,
+        multiFile: multiFile,
+        user: u,
+        identified: identified,
+        summary: summary,
+        genres: genres,
+        regions: regions,
+        developers: developers,
+        releaseYear: releaseYear,
+        releaseEpoch: releaseEpoch,
+        score: score,
+        raId: raId,
+        achievements: achievements,
+        files: files,
+        screenshots: screenshots,
+        siblingIds: siblingIds,
+      );
+}
+
+class RomPage {
+  RomPage(this.items, this.total);
+  final List<Rom> items;
+  final int total;
+}
+
+/// Parses /api/roms, which is a plain list on old servers and paginated on new ones.
+RomPage parseRomPage(Object? body, int offset) {
+  if (body is List) return RomPage(_objs(body).map(Rom.parse).toList(), body.length);
+  final o = _obj(body);
+  final items = _objs(o?['items']).map(Rom.parse).toList();
+  return RomPage(items, _int(o, 'total') ?? offset + items.length);
+}
+
+String? heartbeatVersion(Object? body) {
+  final o = _obj(body);
+  return _str(_obj(o?['SYSTEM']), 'VERSION') ?? _str(o, 'VERSION');
+}
+
+String formatBytes(int b) {
+  if (b <= 0) return '—';
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  var v = b.toDouble();
+  var i = 0;
+  while (v >= 1024 && i < units.length - 1) {
+    v /= 1024;
+    i++;
+  }
+  return i == 0 ? '$b B' : '${v.toStringAsFixed(1)} ${units[i]}';
+}

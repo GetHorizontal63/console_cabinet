@@ -306,7 +306,7 @@ class _ConsoleGamesScreenState extends State<ConsoleGamesScreen> {
 
       if (wide) {
         final w = MediaQuery.sizeOf(context).width;
-        final left = (w * 0.182).clamp(120.0, 360.0);
+        final left = (w * 0.182).clamp(120.0, 360.0).toDouble();
         return PushedFrame(
           active: ShellTab.library,
           child: Stack(children: [

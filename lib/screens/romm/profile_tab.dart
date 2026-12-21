@@ -300,7 +300,7 @@ class _ProfileTabState extends State<ProfileTab> {
 
         if (wide) {
           final w = MediaQuery.sizeOf(context).width;
-          final left = (w * 0.16).clamp(40.0, 320.0);
+          final left = (w * 0.16).clamp(40.0, 320.0).toDouble();
           return Stack(children: [
             Positioned.fill(child: GuideLines(xs: const [0.9], ys: const [330], height: 600)),
             Positioned(left: left, top: 0, width: 210, height: 600, child: portrait),
@@ -328,7 +328,7 @@ class _ProfileTabState extends State<ProfileTab> {
               ),
               const SizedBox(height: 40),
               LayoutBuilder(builder: (context, box) {
-                final gw = box.maxWidth.clamp(0.0, 1100.0);
+                final gw = box.maxWidth.clamp(0.0, 1100.0).toDouble();
                 final half = (gw - 40) / 2;
                 return Align(
                   alignment: Alignment.topLeft,
@@ -434,7 +434,7 @@ class ConsolesListScreen extends StatelessWidget {
       final s = context.romm;
       final wide = isWide(context);
       final top = MediaQuery.paddingOf(context).top;
-      final side = wide ? (MediaQuery.sizeOf(context).width * 0.17).clamp(40.0, 300.0) : 18.0;
+      final side = wide ? (MediaQuery.sizeOf(context).width * 0.17).clamp(40.0, 300.0).toDouble() : 18.0;
       return PushedFrame(
         active: ShellTab.profile,
         child: ListView(

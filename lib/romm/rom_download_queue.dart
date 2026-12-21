@@ -25,7 +25,7 @@ class RomJob {
   String? error;
   bool _cancel = false;
 
-  double? get progress => total > 0 ? (done / total).clamp(0.0, 1.0) : null;
+  double? get progress => total > 0 ? (done / total).clamp(0.0, 1.0).toDouble() : null;
   bool get active => state == JobState.queued || state == JobState.running;
 }
 

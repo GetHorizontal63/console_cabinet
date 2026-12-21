@@ -52,7 +52,7 @@ class DownloadsTab extends StatelessWidget {
       if (wide) {
         final size = MediaQuery.sizeOf(context);
         final w = size.width;
-        final stripLeft = (w * 0.083).clamp(40.0, 200.0);
+        final stripLeft = (w * 0.083).clamp(40.0, 200.0).toDouble();
         final left = stripLeft + 260;
         final cover = now == null ? null : s.coverFor(now.rom);
         return Stack(children: [
@@ -93,7 +93,7 @@ class DownloadsTab extends StatelessWidget {
               ),
             ]),
           ),
-          ListView(padding: EdgeInsets.fromLTRB(left, 176, (w * 0.08).clamp(40.0, 200.0), 80), children: [
+          ListView(padding: EdgeInsets.fromLTRB(left, 176, (w * 0.08).clamp(40.0, 200.0).toDouble(), 80), children: [
             Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
               Expanded(child: PageTitle('Downloads', code: 'DL-QUEUE ▾', second: summary, size: 50, maxLines: 1)),
               const SizedBox(width: 20),

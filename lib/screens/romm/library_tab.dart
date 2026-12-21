@@ -89,7 +89,7 @@ class _LibraryTabState extends State<LibraryTab> {
 
       if (wide) {
         final w = MediaQuery.sizeOf(context).width;
-        final side = (w * 0.1).clamp(40.0, 240.0);
+        final side = (w * 0.1).clamp(40.0, 240.0).toDouble();
         return Stack(children: [
           Positioned.fill(child: GuideLines(xs: const [0.266], ys: const [198], height: 300)),
           RefreshIndicator(

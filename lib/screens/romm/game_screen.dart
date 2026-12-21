@@ -211,11 +211,11 @@ class _View {
   Widget desktop(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     final w = size.width;
-    final h = size.height.clamp(760.0, 960.0);
+    final h = size.height.clamp(760.0, 960.0).toDouble();
     final colLeft = w * 0.51;
-    final artW = (w * 0.18).clamp(220.0, 300.0);
+    final artW = (w * 0.18).clamp(220.0, 300.0).toDouble();
     final artH = artW * 4 / 3;
-    final infoLeft = (w * 0.133).clamp(60.0, 260.0);
+    final infoLeft = (w * 0.133).clamp(60.0, 260.0).toDouble();
     final infoW = math.min(520.0, colLeft - infoLeft - 60);
     final railLeft = colLeft + artW + 80;
 
@@ -356,7 +356,7 @@ class _View {
     final w = MediaQuery.sizeOf(context).width;
     final top = MediaQuery.paddingOf(context).top;
     final heroH = 400.0 + top;
-    final artW = (w * 0.46).clamp(150.0, 220.0);
+    final artW = (w * 0.46).clamp(150.0, 220.0).toDouble();
     return ListView(
       padding: EdgeInsets.only(bottom: PushedFrame.mobileBottom + MediaQuery.paddingOf(context).bottom),
       children: [

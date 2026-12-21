@@ -142,7 +142,7 @@ class PageTitle extends StatelessWidget {
                 child: Text(second!.toUpperCase(),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: CcType.display(math.max(14, size * 0.44), color: Cc.second)),
+                    style: CcType.display(math.max(14.0, size * 0.44), color: Cc.second)),
               ),
           ]),
         ),
@@ -547,7 +547,7 @@ class TrackLine extends StatelessWidget {
     }
     return LayoutBuilder(builder: (context, box) {
       final w = box.maxWidth.isFinite ? box.maxWidth : 120.0;
-      final x = w * v.clamp(0.0, 1.0);
+      final x = w * v.clamp(0.0, 1.0).toDouble();
       return SizedBox(
         height: height,
         width: w,
@@ -625,7 +625,7 @@ class _TrackSliderState extends State<TrackSlider> {
         onDecrease: () => _step(widget.max >= 50 ? -5 : -1),
         child: LayoutBuilder(builder: (context, box) {
           final w = box.maxWidth;
-          void at(double x) => setState(() => _v = (x / w * widget.max).clamp(0, widget.max).round().toDouble());
+          void at(double x) => setState(() => _v = (x / w * widget.max).clamp(0, widget.max).toInt().round().toDouble());
           return GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTapDown: (d) => at(d.localPosition.dx),
@@ -816,7 +816,7 @@ class _FocusCarouselState<T> extends State<FocusCarousel<T>> {
   void _go(int i) {
     final n = widget.items.length;
     if (n == 0) return;
-    setState(() => _i = i.clamp(0, n - 1));
+    setState(() => _i = i.clamp(0, n - 1).toInt());
   }
 
   @override

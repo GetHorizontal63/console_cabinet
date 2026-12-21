@@ -138,7 +138,7 @@ class _HomeTabState extends State<HomeTab> {
   /// The game in the hero: the current featured pick, else the latest played or added.
   (GameGroup, FeaturedGame?)? get _heroGame {
     if (_featured.isNotEmpty) {
-      final f = _featured[_f.clamp(0, _featured.length - 1)];
+      final f = _featured[_f.clamp(0, _featured.length - 1).toInt()];
       return (f.group, f);
     }
     if (_data.jumpBack.isNotEmpty) return (_data.jumpBack.first, null);
@@ -222,11 +222,11 @@ class _HomeTabState extends State<HomeTab> {
     final s = context.romm;
     final size = MediaQuery.sizeOf(context);
     final w = size.width;
-    final h = size.height.clamp(640.0, 940.0);
+    final h = size.height.clamp(640.0, 940.0).toDouble();
     final hero = _heroGame;
     final rom = hero?.$1.primary;
     final cover = rom == null ? null : s.coverFor(rom);
-    final colW = (w * 0.35).clamp(380.0, 620.0);
+    final colW = (w * 0.35).clamp(380.0, 620.0).toDouble();
     final f = hero?.$2;
 
     return SizedBox(
@@ -287,7 +287,7 @@ class _HomeTabState extends State<HomeTab> {
               ]),
               const SizedBox(width: 10),
               const RingDot(size: 12),
-              Container(width: (w * 0.18).clamp(120.0, 320.0), height: 1, color: Cc.fgA(0.25)),
+              Container(width: (w * 0.18).clamp(120.0, 320.0).toDouble(), height: 1, color: Cc.fgA(0.25)),
             ]),
           ),
         if (hero != null)
@@ -305,7 +305,7 @@ class _HomeTabState extends State<HomeTab> {
                     textAlign: TextAlign.center,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: CcType.display(math.min(60, w * 0.04))),
+                    style: CcType.display(math.min(60.0, w * 0.04))),
               ),
               const SizedBox(height: 28),
               Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -448,10 +448,10 @@ class _FeaturedPager extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final f = items[index.clamp(0, items.length - 1)];
+    final f = items[index.clamp(0, items.length - 1).toInt()];
     final shown = math.min(items.length, 6);
     // Keep the current dot in view when there are more picks than dots.
-    final start = (index - shown + 1).clamp(0, math.max(0, items.length - shown));
+    final int start = (index - shown + 1).clamp(0, math.max(0, items.length - shown)).toInt();
     return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Padding(
         padding: const EdgeInsets.only(top: 4),
@@ -617,7 +617,7 @@ class _PosterRowState extends State<_PosterRow> {
   Widget build(BuildContext context) {
     final m = widget.mobile;
     final w = MediaQuery.sizeOf(context).width;
-    final side = m ? 18.0 : (w * 0.07).clamp(40.0, 140.0);
+    final side = m ? 18.0 : (w * 0.07).clamp(40.0, 140.0).toDouble();
     final tileW = m ? 104.0 : 162.0;
     final tileH = tileW * 4 / 3;
     final list = ListView.separated(

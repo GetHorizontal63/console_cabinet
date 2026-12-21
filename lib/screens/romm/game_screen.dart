@@ -591,7 +591,7 @@ class _GameView {
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16),
             itemCount: rom.screenshots.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 10),
+            separatorBuilder: (_, _) => const SizedBox(width: 10),
             itemBuilder: (_, i) => ClipRRect(
               borderRadius: tileRadius,
               child: AspectRatio(

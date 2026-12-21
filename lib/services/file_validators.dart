@@ -20,30 +20,30 @@ class FileValidators {
     try {
       switch (validator) {
         case 'switch_prod_keys':
-          return _keyFile(path,
+          return await _keyFile(path,
               line: RegExp(r'^[a-z0-9_]+\s*=\s*[0-9a-fA-F]+$'),
               mustContain: 'header_key',
               label: 'prod.keys');
         case 'switch_title_keys':
-          return _keyFile(path,
+          return await _keyFile(path,
               line: RegExp(r'^[0-9a-fA-F]{32}\s*=\s*[0-9a-fA-F]{32}$'), label: 'title.keys');
         case 'citra_aes_keys':
-          return _keyFile(path,
+          return await _keyFile(path,
               line: RegExp(r'^(slot0x|generator|common|dlp|nfc)\w*\s*=\s*[0-9a-fA-F]+$', caseSensitive: false),
               label: 'aes_keys.txt');
         case 'cemu_keys':
-          return _keyFile(path,
+          return await _keyFile(path,
               line: RegExp(r'^[0-9a-fA-F]{32}\b'), label: 'keys.txt', allowComments: true);
         case 'ps1_bios':
-          return _size(path, {512 * 1024}, 'PS1 BIOS (512 KB)');
+          return await _size(path, {512 * 1024}, 'PS1 BIOS (512 KB)');
         case 'ps2_bios':
-          return _size(path, {4 * 1024 * 1024}, 'PS2 BIOS (4 MB)', warnOnly: true);
+          return await _size(path, {4 * 1024 * 1024}, 'PS2 BIOS (4 MB)', warnOnly: true);
         case 'xbox_bios':
-          return _size(path, {256 * 1024, 1024 * 1024}, 'Xbox flash ROM (256 KB or 1 MB)');
+          return await _size(path, {256 * 1024, 1024 * 1024}, 'Xbox flash ROM (256 KB or 1 MB)');
         case 'xbox_mcpx':
-          return _size(path, {512}, 'MCPX boot ROM (512 bytes)');
+          return await _size(path, {512}, 'MCPX boot ROM (512 bytes)');
         case 'switch_firmware_dir':
-          return _ncaFolder(path);
+          return await _ncaFolder(path);
         default:
           return const ValidationResult(Verdict.warning, 'No check available for this file.');
       }

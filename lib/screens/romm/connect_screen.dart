@@ -203,7 +203,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
               const SizedBox(height: 16),
               ListenableBuilder(
                 listenable: _url,
-                builder: (_, __) => XbButton(
+                builder: (_, _) => XbButton(
                   _busy ? 'Connecting…' : 'Sign in',
                   _busy || _url.text.trim().isEmpty ? null : _connect,
                   expand: true,

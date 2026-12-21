@@ -49,7 +49,7 @@ class _ConsoleSettingsScreenState extends State<ConsoleSettingsScreen> {
       final t = Theme.of(context).textTheme;
 
       Future<void> pickFolder() async {
-        final dir = await FilePicker.platform.getDirectoryPath(dialogTitle: 'Folder for ${c.name} games');
+        final dir = await FilePicker.getDirectoryPath(dialogTitle: 'Folder for ${c.name} games');
         if (dir == null) return;
         await _save(cfg..customDir = dir);
       }

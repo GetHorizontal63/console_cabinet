@@ -133,7 +133,7 @@ class _GlassBackgroundState extends State<GlassBackground> with SingleTickerProv
   Widget build(BuildContext context) => RepaintBoundary(
         child: AnimatedBuilder(
           animation: _t,
-          builder: (_, __) => CustomPaint(
+          builder: (_, _) => CustomPaint(
             size: Size.infinite,
             painter: _AmbientPainter(widget.palette, _t.value * 2 * math.pi),
           ),

@@ -150,7 +150,7 @@ class _RommImageState extends State<RommImage> {
             f,
             fit: widget.fit,
             gaplessPlayback: true,
-            errorBuilder: (_, __, ___) {
+            errorBuilder: (_, _, _) {
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 RommImage._failed.add(widget.url!);
                 _fail();

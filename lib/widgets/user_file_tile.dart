@@ -24,9 +24,9 @@ class _UserFileTileState extends State<UserFileTile> {
     final uf = widget.file;
     String? path;
     if (uf.pickFolder) {
-      path = await FilePicker.platform.getDirectoryPath(dialogTitle: 'Select your ${uf.name} folder');
+      path = await FilePicker.getDirectoryPath(dialogTitle: 'Select your ${uf.name} folder');
     } else {
-      final res = await FilePicker.platform.pickFiles(dialogTitle: 'Select your ${uf.name}');
+      final res = await FilePicker.pickFiles(dialogTitle: 'Select your ${uf.name}');
       path = res?.files.single.path;
     }
     if (path == null) return;

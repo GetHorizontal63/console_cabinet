@@ -49,7 +49,7 @@ class _ProfileTabState extends State<ProfileTab> {
   Future<void> _pickRomsRoot() async {
     final s = context.romm;
     await StorageAccess.ensure();
-    final dir = await FilePicker.platform.getDirectoryPath(dialogTitle: 'Choose your ROMs folder');
+    final dir = await FilePicker.getDirectoryPath(dialogTitle: 'Choose your ROMs folder');
     if (dir == null) return;
     await s.store.setRomsRoot(dir);
     await s.settingsChanged();
@@ -57,7 +57,7 @@ class _ProfileTabState extends State<ProfileTab> {
 
   Future<void> _pickInstallRoot() async {
     final settings = context.services.settings;
-    final dir = await FilePicker.platform.getDirectoryPath(dialogTitle: 'Where should emulators be installed?');
+    final dir = await FilePicker.getDirectoryPath(dialogTitle: 'Where should emulators be installed?');
     if (dir == null) return;
     await settings.setInstallRoot(dir);
     if (mounted) setState(() {});

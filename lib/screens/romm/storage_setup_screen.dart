@@ -18,7 +18,7 @@ class _StorageSetupScreenState extends State<StorageSetupScreen> {
   Future<void> _pick() async {
     final s = context.romm;
     await StorageAccess.ensure();
-    final dir = await FilePicker.platform.getDirectoryPath(dialogTitle: 'Choose your ROMs folder');
+    final dir = await FilePicker.getDirectoryPath(dialogTitle: 'Choose your ROMs folder');
     if (dir == null) return;
     await s.store.setRomsRoot(dir);
     await s.settingsChanged();

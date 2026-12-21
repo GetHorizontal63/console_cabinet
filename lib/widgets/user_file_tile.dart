@@ -26,8 +26,8 @@ class _UserFileTileState extends State<UserFileTile> {
     if (uf.pickFolder) {
       path = await FilePicker.getDirectoryPath(dialogTitle: 'Select your ${uf.name} folder');
     } else {
-      final res = await FilePicker.pickFiles(dialogTitle: 'Select your ${uf.name}');
-      path = res?.files.single.path;
+      final file = await FilePicker.pickFile(dialogTitle: 'Select your ${uf.name}');
+      path = file?.path;
     }
     if (path == null) return;
     setState(() => _busy = true);

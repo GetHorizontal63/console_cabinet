@@ -1,7 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
 import 'package:open_filex/open_filex.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -51,10 +52,55 @@ class AppUpdater extends ChangeNotifier {
   bool prompt = false;
   bool _busy = false;
 
+  /// How often a running app looks for a new release, and the shortest gap
+  /// between two automatic checks (app resumes can come in quick bursts).
+  static const watchEvery = Duration(hours: 6);
+  static const minGap = Duration(minutes: 30);
+
+  Timer? _timer;
+  AppLifecycleListener? _life;
+  DateTime? _lastCheck;
+
+  /// The version an automatic check last prompted for: dismissing it means
+  /// "not now", so later automatic checks this run don't prompt again.
+  String? _promptedVersion;
+
   Future<void> init() async {
     try {
       currentVersion = (await PackageInfo.fromPlatform()).version;
     } catch (_) {}
+  }
+
+  /// Checks now, then keeps watching while the app runs: every [watchEvery]
+  /// and whenever the app returns to the foreground. Obeys the
+  /// "Check for updates" setting each time, so turning it off stops prompts.
+  void startWatching() {
+    if (_timer != null) return;
+    _timer = Timer.periodic(watchEvery, (_) => _autoCheck());
+    _life = AppLifecycleListener(onResume: _autoCheck);
+    _autoCheck();
+  }
+
+  void stopWatching() {
+    _timer?.cancel();
+    _timer = null;
+    _life?.dispose();
+    _life = null;
+  }
+
+  Future<void> _autoCheck() async {
+    if (!settings.checkUpdates) return;
+    // Never interrupt an open prompt, a download, or an update waiting to install.
+    if (prompt || phase == UpdatePhase.downloading || phase == UpdatePhase.ready) return;
+    final last = _lastCheck;
+    if (last != null && DateTime.now().difference(last) < minGap) return;
+    await check(manual: false);
+  }
+
+  @override
+  void dispose() {
+    stopWatching();
+    super.dispose();
   }
 
   void _set(UpdatePhase ph, {String? msg}) {
@@ -68,6 +114,7 @@ class AppUpdater extends ChangeNotifier {
   Future<void> check({required bool manual}) async {
     if (_busy) return;
     _busy = true;
+    _lastCheck = DateTime.now();
     _set(UpdatePhase.checking);
     try {
       final latest = await _fetchLatest();
@@ -77,7 +124,11 @@ class AppUpdater extends ChangeNotifier {
         _set(UpdatePhase.idle);
       } else {
         info = latest;
-        prompt = true;
+        // Profile still shows "View update" when an automatic check stays quiet.
+        if (manual || latest.version != _promptedVersion) {
+          _promptedVersion = latest.version;
+          prompt = true;
+        }
         _set(UpdatePhase.available);
       }
     } catch (e) {

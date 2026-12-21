@@ -67,7 +67,7 @@ The RomM features are ported from the author's romm_to_esde_downloader Android a
 
 ## App updates
 
-Console Cabinet checks this repository's latest GitHub Release at launch (turn this off in Profile). On Android it downloads the new APK and hands it to the system installer. On Windows it downloads the new zip, closes, swaps in the new files and starts again. You can skip a version.
+Console Cabinet watches this repository's latest GitHub Release while it runs: at launch, every 6 hours, and whenever you return to the app (at most once every 30 minutes). Turn this off in Profile; "Check for updates" there checks on demand. On Android it downloads the new APK and hands it to the system installer. On Windows it downloads the new zip, closes, swaps in the new files and starts again. You can skip a version.
 
 ## How the catalog works
 

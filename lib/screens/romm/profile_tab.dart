@@ -233,7 +233,7 @@ class _ProfileTabState extends State<ProfileTab> {
 
           const SettingsHeader('App updates'),
           _UpdatesCard(services.updater),
-          ToggleRow('Check for updates on launch', 'Shows a prompt when a newer version is published.',
+          ToggleRow('Watch for updates', 'Checks at launch, every 6 hours and when you return to the app.',
               services.settings.checkUpdates, (v) async {
             await services.settings.setCheckUpdates(v);
             if (mounted) setState(() {});

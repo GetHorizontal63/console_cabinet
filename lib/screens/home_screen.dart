@@ -56,8 +56,9 @@ class _HomeScreenState extends State<HomeScreen> {
           const SnackBar(content: Text('RomM rejected the saved sign-in. Please sign in again.')));
       _connect();
     }
-    // Look for a newer app release once per launch (quietly; failures are ignored).
-    if (s.settings.checkUpdates) unawaited(s.updater.check(manual: false));
+    // Watch for new app releases: now, every few hours, and on every return to
+    // the app (quietly; failures are ignored; obeys the setting each time).
+    s.updater.startWatching();
   }
 
   Future<void> _connect() async {

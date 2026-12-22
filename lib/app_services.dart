@@ -12,6 +12,7 @@ import 'services/installer.dart';
 import 'services/native_bridge.dart';
 import 'services/esde.dart';
 import 'services/pc_library.dart';
+import 'services/readiness.dart';
 import 'services/settings.dart';
 import 'services/user_file_importer.dart';
 
@@ -66,6 +67,22 @@ class AppServices {
     }
   }
   UserFileImporter get importer => UserFileImporter(catalog, settings);
+
+  /// The last readiness scan, by console id (empty until the first finishes).
+  Map<String, ConsoleCheck> readiness = const {};
+  Future<void>? _scanning;
+
+  /// Looks for each console's emulators and files again. A call made while
+  /// a scan runs waits for that scan.
+  Future<void> scanReadiness() => _scanning ??= () async {
+        try {
+          readiness = await ReadinessScanner(catalog, settings).scanAll();
+        } catch (_) {
+          // A failed scan keeps the last result.
+        } finally {
+          _scanning = null;
+        }
+      }();
 
   static Future<AppServices> start() async {
     NativeBridge.init();

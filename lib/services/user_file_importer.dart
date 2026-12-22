@@ -33,6 +33,7 @@ class UserFileImporter {
   Future<ImportReport> importFile(UserFile uf, String pickedPath) async {
     final validation = await FileValidators.validate(uf.validator, pickedPath);
     if (!validation.usable) return ImportReport(validation, const []);
+    await settings.markPlaced(uf.id);
 
     final os = HostOs.current;
     final installed = settings.installed;

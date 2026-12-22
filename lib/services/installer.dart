@@ -182,6 +182,7 @@ class Installer {
       onStatus?.call('Downloading ${fw.fileName}…',
           total == null || total == 0 ? null : got / total);
     });
+    await settings.markPlaced('fw:${fw.id}');
     return InstallOutcome(OutcomeKind.downloaded,
         'Saved to ${dest.path}. ${fw.how[HostOs.windows] ?? ''}', path: dest.path);
   }

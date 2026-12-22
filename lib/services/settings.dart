@@ -113,6 +113,15 @@ class Settings {
   bool get useSecondScreen => _prefs.getBool('second_screen') ?? true;
   Future<void> setUseSecondScreen(bool v) => _prefs.setBool('second_screen', v);
 
+  /// User files (by id) and official firmware ("fw:<id>") the user brought in
+  /// through Console Cabinet on this device. The readiness scan counts them
+  /// where it can't look inside an emulator's own storage (Android).
+  Set<String> get placedFiles => {...?_prefs.getStringList('placed_files')};
+  Future<void> markPlaced(String id) {
+    final all = placedFiles..add(id);
+    return _prefs.setStringList('placed_files', all.toList());
+  }
+
   /// Windows: where each PC store lives (steam, gog, epic). Null until found or chosen.
   String? pcFolder(String store) => _prefs.getString('pc_folder_$store');
   Future<void> setPcFolder(String store, String? path) =>

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app_services.dart';
 import '../models/catalog.dart';
 import '../services/catalog_service.dart';
+import '../services/readiness.dart';
 import '../ui/add_emulator_dialog.dart';
 import '../ui/cc_widgets.dart';
 import '../ui/pad_navigator.dart';
@@ -30,9 +31,38 @@ class _ConsolesPageState extends State<ConsolesPage> {
   bool _refreshing = false;
   AppServices get s => widget.services;
 
+  late final AppLifecycleListener _life;
+
+  @override
+  void initState() {
+    super.initState();
+    _scan();
+    // Emulators installed outside the app (Android's installer, the Play
+    // Store, by hand) show up when the user comes back.
+    _life = AppLifecycleListener(onResume: _scan);
+  }
+
+  @override
+  void dispose() {
+    _life.dispose();
+    super.dispose();
+  }
+
   TaskState _task(String id) => _tasks.putIfAbsent(id, TaskState.new);
   void _redraw() {
     if (mounted) setState(() {});
+  }
+
+  /// Looks for every console's emulators and files again, then redraws.
+  Future<void> _scan() async {
+    await s.scanReadiness();
+    _redraw();
+  }
+
+  /// Task progress: redraw, and look again once nothing is running.
+  void _afterTask() {
+    _redraw();
+    if (!_tasks.values.any((t) => t.running)) _scan();
   }
 
   Future<void> _refresh() async {
@@ -44,6 +74,7 @@ class _ConsolesPageState extends State<ConsolesPage> {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Refresh failed: $e')));
       }
     }
+    await s.scanReadiness();
     if (mounted) setState(() => _refreshing = false);
   }
 
@@ -54,18 +85,18 @@ class _ConsolesPageState extends State<ConsolesPage> {
   Future<void> _openSetup() async {
     final chosen = s.catalog.consoles.where((c) => _selected.contains(c.id)).toList();
     await push<void>(context, SetupScreen(services: s, consoles: chosen));
-    _redraw();
+    await _scan();
   }
 
   Future<void> _open(Console c) async {
     await push<void>(context, ConsoleScreen(services: s, console: c));
-    _redraw();
+    await _scan();
   }
 
   Future<void> _addEmulator(Console c) async {
     final u = await showAddEmulator(context, s, console: c);
     if (u != null) await s.saveUserEmulator(u);
-    _redraw();
+    await _scan();
   }
 
   /// Consoles in the order chosen on this page (A–Z or launch year).
@@ -175,6 +206,7 @@ class _ConsolesPageState extends State<ConsolesPage> {
                       child: _SelectCard(
                         console: c,
                         emulators: cat.emulatorsFor(c, os),
+                        check: s.readiness[c.id],
                         selected: _selected.contains(c.id),
                         focused: c.id == focus?.id,
                         onFocus: () => setState(() => _focus = c.id),
@@ -194,7 +226,8 @@ class _ConsolesPageState extends State<ConsolesPage> {
                       console: focus,
                       services: s,
                       task: _task,
-                      refresh: _redraw,
+                      refresh: _afterTask,
+                      check: s.readiness[focus.id],
                       onFiles: () => _open(focus),
                       onAdd: () => _addEmulator(focus),
                     ),
@@ -253,6 +286,7 @@ class _ConsolesPageState extends State<ConsolesPage> {
                   child: _SelectRow(
                     console: c,
                     emulators: cat.emulatorsFor(c, os),
+                    check: s.readiness[c.id],
                     selected: _selected.contains(c.id),
                     onOpen: () => _open(c),
                     onToggle: () => _toggle(c),
@@ -280,12 +314,37 @@ String _emuLine(List<Emulator> emus) => emus.isEmpty
     ? 'No built-in ${HostOs.current.label} emulator yet · add your own'
     : emus.map((e) => e.name).join(' · ');
 
-/// Desktop select card: maker, short name, emulators and a check box. The
-/// focused card is filled with the accent; selected cards get a wash and border.
+/// The red X in a partly ready console's bottom-right corner. Hovering,
+/// tapping or focusing it (through [tooltipKey]) shows what is missing.
+class _MissingMark extends StatelessWidget {
+  const _MissingMark({required this.check, required this.tooltipKey, this.size = 16});
+  final ConsoleCheck check;
+  final GlobalKey<TooltipState> tooltipKey;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        key: tooltipKey,
+        message: check.summary,
+        triggerMode: TooltipTriggerMode.tap,
+        waitDuration: const Duration(milliseconds: 250),
+        showDuration: const Duration(seconds: 6),
+        child: Semantics(
+          label: 'Not ready. ${check.summary}',
+          child: Icon(Icons.close_rounded, size: size, color: Cc.error),
+        ),
+      );
+}
+
+/// Desktop select card: maker, short name, emulators and a check box.
+/// Ready consoles (an emulator and every file it needs found) are filled
+/// with the accent; partly ready ones get a red X that explains what's
+/// missing when the card is highlighted. The focused card gets an outline.
 class _SelectCard extends StatefulWidget {
   const _SelectCard({
     required this.console,
     required this.emulators,
+    required this.check,
     required this.selected,
     required this.focused,
     required this.onFocus,
@@ -295,6 +354,7 @@ class _SelectCard extends StatefulWidget {
 
   final Console console;
   final List<Emulator> emulators;
+  final ConsoleCheck? check;
   final bool selected;
   final bool focused;
   final VoidCallback onFocus;
@@ -307,19 +367,44 @@ class _SelectCard extends StatefulWidget {
 
 class _SelectCardState extends State<_SelectCard> {
   bool _hover = false;
+  final _tip = GlobalKey<TooltipState>();
+
+  bool get _partial => widget.check?.state == Readiness.partial;
+
+  void _highlight(bool on) {
+    if (!_partial) return;
+    if (on) {
+      _tip.currentState?.ensureTooltipVisible();
+    } else {
+      Tooltip.dismissAllToolTips();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = widget.console;
     final hot = widget.focused;
     final sel = widget.selected;
-    final kc = hot ? Cc.onAccent : Cc.dim;
-    final fg = hot ? Cc.onAccent : Cc.fg;
+    final ready = widget.check?.state == Readiness.ready;
+    final kc = ready ? Cc.onAccent.withValues(alpha: 0.82) : Cc.dim;
+    final fg = ready ? Cc.onAccent : Cc.fg;
+    final Color border = hot
+        ? Cc.fg
+        : sel
+            ? (ready ? Cc.onAccent : Cc.accent)
+            : (_hover ? Cc.fgA(0.3) : (ready ? Cc.accent : Cc.line));
     return MouseRegion(
         cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _hover = true),
-        onExit: (_) => setState(() => _hover = false),
+        onEnter: (_) {
+          setState(() => _hover = true);
+          _highlight(true);
+        },
+        onExit: (_) {
+          setState(() => _hover = false);
+          _highlight(false);
+        },
         child: FocusableActionDetector(
+          onFocusChange: _highlight,
           // Controller: A picks the console (like a click), X ticks it.
           actions: {
             ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) {
@@ -338,8 +423,8 @@ class _SelectCardState extends State<_SelectCard> {
             duration: const Duration(milliseconds: 160),
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: hot ? Cc.accent : (sel ? Cc.accent.withValues(alpha: 0.16) : Cc.panel),
-              border: Border.all(color: hot || sel ? Cc.accent : (_hover ? Cc.fgA(0.3) : Cc.line)),
+              color: ready ? Cc.accent : (sel ? Cc.accent.withValues(alpha: 0.16) : Cc.panel),
+              border: Border.all(color: border, width: hot ? 2 : 1),
               boxShadow: hot ? Cc.glow(0.5, 28) : null,
             ),
             child: Stack(children: [
@@ -354,10 +439,13 @@ class _SelectCardState extends State<_SelectCard> {
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: CcType.display(17, color: fg)),
 
                 const SizedBox(height: 6),
-                Text(_emuLine(widget.emulators),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: CcType.body(10.5, color: kc).copyWith(height: 1.3)),
+                Padding(
+                  padding: EdgeInsets.only(right: _partial ? 20 : 0),
+                  child: Text(_emuLine(widget.emulators),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: CcType.body(10.5, color: kc).copyWith(height: 1.3)),
+                ),
               ]),
               Positioned(
                 right: 0,
@@ -367,10 +455,16 @@ class _SelectCardState extends State<_SelectCard> {
                   label: 'Select ${c.shortName}',
                   child: GestureDetector(
                     onTap: widget.onToggle,
-                    child: CcCheck(sel, onAccent: hot),
+                    child: CcCheck(sel, onAccent: ready),
                   ),
                 ),
               ),
+              if (_partial)
+                Positioned(
+                  right: -2,
+                  bottom: -2,
+                  child: _MissingMark(check: widget.check!, tooltipKey: _tip),
+                ),
             ]),
           ),
         ),
@@ -380,11 +474,12 @@ class _SelectCardState extends State<_SelectCard> {
 }
 
 /// Mobile row: short name, emulators and a check box. Tapping the row opens
-/// the console; the box selects it.
-class _SelectRow extends StatelessWidget {
+/// the console; the box selects it. Filled and marked like [_SelectCard].
+class _SelectRow extends StatefulWidget {
   const _SelectRow({
     required this.console,
     required this.emulators,
+    required this.check,
     required this.selected,
     required this.onOpen,
     required this.onToggle,
@@ -392,43 +487,86 @@ class _SelectRow extends StatelessWidget {
 
   final Console console;
   final List<Emulator> emulators;
+  final ConsoleCheck? check;
   final bool selected;
   final VoidCallback onOpen;
   final VoidCallback onToggle;
 
   @override
+  State<_SelectRow> createState() => _SelectRowState();
+}
+
+class _SelectRowState extends State<_SelectRow> {
+  final _tip = GlobalKey<TooltipState>();
+
+  @override
   Widget build(BuildContext context) {
+    final console = widget.console;
+    final selected = widget.selected;
+    final check = widget.check;
+    final ready = check?.state == Readiness.ready;
+    final partial = check?.state == Readiness.partial;
     return Material(
-        color: selected ? Cc.accent.withValues(alpha: 0.16) : Cc.panel,
-        shape: Border.all(color: selected ? Cc.accent : Cc.line),
+        color: ready ? Cc.accent : (selected ? Cc.accent.withValues(alpha: 0.16) : Cc.panel),
+        shape: Border.all(color: selected ? (ready ? Cc.onAccent : Cc.accent) : (ready ? Cc.accent : Cc.line)),
         child: InkWell(
-          onTap: onOpen,
-          onLongPress: onToggle,
+          onTap: widget.onOpen,
+          onLongPress: widget.onToggle,
+          // Controller focus shows what's missing, like hovering on desktop.
+          onFocusChange: (on) {
+            if (!partial) return;
+            if (on) {
+              _tip.currentState?.ensureTooltipVisible();
+            } else {
+              Tooltip.dismissAllToolTips();
+            }
+          },
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 58),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
-              child: Row(children: [
+              padding: const EdgeInsets.fromLTRB(12, 10, 4, 6),
+              // The check box sits at the top and the red X at the bottom right.
+              child: IntrinsicHeight(
+                child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    TrackedText(console.shortName.toUpperCase(), style: CcType.display(14)),
-                    const SizedBox(height: 2),
-                    Text([console.name, console.maker, if (console.year != null) '${console.year}'].join(' · '),
-                        style: CcType.body(9.5, color: Cc.mute)),
-                    const SizedBox(height: 3),
-                    Text(_emuLine(emulators), style: CcType.body(10.5, color: Cc.dim).copyWith(height: 1.3)),
-                  ]),
-                ),
-                Semantics(
-                  checked: selected,
-                  label: 'Select ${console.shortName}',
-                  child: InkResponse(
-                    onTap: onToggle,
-                    radius: 22,
-                    child: Padding(padding: const EdgeInsets.all(8), child: CcCheck(selected, size: 22)),
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      TrackedText(console.shortName.toUpperCase(),
+                          style: CcType.display(14, color: ready ? Cc.onAccent : Cc.fg)),
+                      const SizedBox(height: 2),
+                      Text([console.name, console.maker, if (console.year != null) '${console.year}'].join(' · '),
+                          style: CcType.body(9.5, color: ready ? Cc.onAccent.withValues(alpha: 0.75) : Cc.mute)),
+                      const SizedBox(height: 3),
+                      Text(_emuLine(widget.emulators),
+                          style: CcType.body(10.5, color: ready ? Cc.onAccent.withValues(alpha: 0.85) : Cc.dim)
+                              .copyWith(height: 1.3)),
+                    ]),
                   ),
                 ),
+                Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                  Semantics(
+                    checked: selected,
+                    label: 'Select ${console.shortName}',
+                    child: InkResponse(
+                      onTap: widget.onToggle,
+                      radius: 22,
+                      child: Padding(
+                          padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                          child: CcCheck(selected, size: 22, onAccent: ready)),
+                    ),
+                  ),
+                  if (partial)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 4, top: 4),
+                      child: _MissingMark(check: check!, tooltipKey: _tip, size: 18),
+                    ),
+                ]),
               ]),
+              ),
             ),
           ),
         ),
@@ -446,9 +584,11 @@ class _FocusPanel extends StatelessWidget {
     required this.refresh,
     required this.onFiles,
     required this.onAdd,
+    required this.check,
   });
 
   final Console console;
+  final ConsoleCheck? check;
   final AppServices services;
   final TaskState Function(String id) task;
   final VoidCallback refresh;
@@ -484,6 +624,10 @@ class _FocusPanel extends StatelessWidget {
       ]),
       const SizedBox(height: 4),
       Text(console.name, style: CcType.body(11, color: Cc.mute)),
+      if (check != null) ...[
+        const SizedBox(height: 8),
+        _ReadyLine(check!),
+      ],
       const SizedBox(height: 14),
       FittedBox(
         fit: BoxFit.scaleDown,
@@ -521,6 +665,26 @@ class _FocusPanel extends StatelessWidget {
         CcButton('Add emulator', onAdd, icon: Icons.add, height: 38),
       ]),
       if (t != null) TaskStatus(task: t, services: services, refresh: refresh),
+    ]);
+  }
+}
+
+/// What the readiness scan found for the focused console.
+class _ReadyLine extends StatelessWidget {
+  const _ReadyLine(this.check);
+  final ConsoleCheck check;
+
+  @override
+  Widget build(BuildContext context) {
+    final (icon, color, text) = switch (check.state) {
+      Readiness.ready => (Icons.check_circle_outline, Cc.accent, 'Ready to play · ${check.found.join(', ')}'),
+      Readiness.partial => (Icons.close_rounded, Cc.error, 'Missing ${check.missing.join(', ')}'),
+      Readiness.none => (Icons.radio_button_unchecked, Cc.mute, 'No emulator found on this device'),
+    };
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Icon(icon, size: 15, color: color),
+      const SizedBox(width: 6),
+      Expanded(child: Text(text, style: CcType.body(11, color: check.state == Readiness.none ? Cc.mute : Cc.text))),
     ]);
   }
 }

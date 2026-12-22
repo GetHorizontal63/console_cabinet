@@ -7,6 +7,7 @@ import 'package:console_cabinet/romm/romm_models.dart';
 import 'package:console_cabinet/romm/romm_store.dart';
 import 'package:console_cabinet/services/app_updater.dart';
 import 'package:console_cabinet/services/file_validators.dart';
+import 'package:console_cabinet/services/readiness.dart';
 import 'package:console_cabinet/ui/svg_css.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -271,5 +272,55 @@ void main() {
     for (final c in catalog.consoles) {
       expect(c.shortName, isNotEmpty, reason: c.id);
     }
+  });
+
+  group('readiness', () {
+    Console con(String id) => catalog.consoles.firstWhere((c) => c.id == id);
+
+    test('no emulator found leaves the console not ready', () {
+      final r = checkConsole(con('ps2'), catalog, HostOs.windows,
+          hasEmulator: (_) => false, hasFirmware: (_) => true, hasFile: (_, _) => true);
+      expect(r.state, Readiness.none);
+    });
+
+    test('emulator plus every required file is ready', () {
+      final r = checkConsole(con('ps2'), catalog, HostOs.windows,
+          hasEmulator: (e) => e.id == 'pcsx2', hasFirmware: (_) => true, hasFile: (_, _) => true);
+      expect(r.state, Readiness.ready);
+      expect(r.found, ['PCSX2']);
+    });
+
+    test('a missing BIOS is partial and named in the summary', () {
+      final r = checkConsole(con('ps2'), catalog, HostOs.windows,
+          hasEmulator: (e) => e.id == 'pcsx2', hasFirmware: (_) => true, hasFile: (_, _) => false);
+      expect(r.state, Readiness.partial);
+      expect(r.missing, [catalog.userFiles['ps2_bios']!.name]);
+      expect(r.summary, contains(catalog.userFiles['ps2_bios']!.name));
+    });
+
+    test('optional files never hold a console back', () {
+      // 3DS AES keys are optional.
+      final r = checkConsole(con('3ds'), catalog, HostOs.windows,
+          hasEmulator: (_) => true, hasFirmware: (_) => true, hasFile: (_, _) => false);
+      expect(r.state, Readiness.ready);
+    });
+
+    test('missing official firmware is partial', () {
+      final r = checkConsole(con('vita'), catalog, HostOs.windows,
+          hasEmulator: (_) => true, hasFirmware: (fw) => fw.id != 'vita_fw', hasFile: (_, _) => true);
+      expect(r.state, Readiness.partial);
+      expect(r.missing.single, contains('PSVUPDAT.PUP'));
+    });
+
+    test('an emulator the user added counts', () {
+      final cat = Catalog.fromJson(jsonDecode(File('catalog/catalog.json').readAsStringSync()) as Map<String, dynamic>)
+        ..userEmulators = [
+          UserEmulator(id: 'user:x', name: 'Mine', os: HostOs.android, consoleIds: const ['switch2'], package: 'a.b'),
+        ];
+      final r = checkConsole(cat.consoles.firstWhere((c) => c.id == 'switch2'), cat, HostOs.android,
+          hasEmulator: (e) => e.id == 'user:x', hasFirmware: (_) => true, hasFile: (_, _) => true);
+      expect(r.state, Readiness.ready);
+      expect(r.found, ['Mine']);
+    });
   });
 }

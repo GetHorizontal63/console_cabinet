@@ -125,6 +125,16 @@ This walkthrough sets up **PlayStation 2** and plays a game. Other consoles work
 2. Consoles are grouped by maker (1). **Click a console** to select it (2); click again to clear it (3).
 3. Press **Set up N consoles** (4).
 
+Each card also shows what Console Cabinet found on this device:
+
+| Card | Meaning |
+| --- | --- |
+| Filled with your colour | An emulator and every file it needs were found. Ready to play. |
+| Black with a red **X** in the corner | An emulator was found, but official firmware or a required file is missing. Hover over the card, focus it with a controller, or tap the X to see what's missing. |
+| Black | No emulator for this console was found. |
+
+The check runs when the tab opens, after setup or an install, and when you come back to the app. On Windows it looks for the emulator's program and for each file where the emulator expects it. On Android it looks for the emulator's app. Emulators keep their keys and BIOS in their own storage, which other apps can't read, so on Android a file counts once you've imported it through Console Cabinet. Optional files never hold a console back.
+
 ---
 
 ### Step 2: Install emulators and add your files

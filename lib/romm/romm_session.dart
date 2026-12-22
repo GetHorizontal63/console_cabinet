@@ -117,61 +117,60 @@ class RommSession extends ChangeNotifier {
 
   // ------------------------------------------------------------------ mapping
 
-  /// Which RomM platform backs a console: the one picked in console settings,
-  /// else the RomM platform that matches it best. Case and punctuation are
-  /// ignored ("switch-2" = "switch2", "Game Boy" = "gameboy").
+  /// Every RomM platform that holds a console's games. RomM makes one
+  /// platform per folder, and a library often has several for one console
+  /// ("genesis", "megadrive", "megadrivejp", "SEGA Genesis"), so they are all
+  /// read together. The one picked in console settings, if any, replaces
+  /// them. Biggest first. Case and punctuation are ignored ("switch-2" =
+  /// "switch2", "Game Boy" = "gameboy").
   ///
   /// A slug or folder (fs_slug) equal to one of the console's RomM slugs or
-  /// its ES-DE folder is the strongest match, then an equal name. Failing
-  /// that, a platform whose slug, folder or name *contains* one of them
-  /// counts, for servers whose folders RomM didn't recognise and kept as
-  /// named ("Nintendo - Super Nintendo Entertainment System"). A contained
-  /// match goes to whichever console it fits most closely, so "Game Boy
-  /// Advance" goes to the GBA, not the Game Boy. When several platforms
-  /// match, the one with games wins, then the one with the most.
-  RommPlatform? platformFor(Console c, [List<RommPlatform>? all]) => _mapping(all ?? platforms)[c.id];
+  /// its ES-DE folder matches, and so does an equal name. So does a platform
+  /// whose slug, folder or name *contains* one of them (regional folders
+  /// like "megadrivejp" and "snesna", folders RomM kept as named), but only
+  /// for the console it fits most closely, so "Game Boy Advance" goes to the
+  /// GBA, not the Game Boy. Hidden folders (".oldswitch") are skipped.
+  List<RommPlatform> platformsFor(Console c, [List<RommPlatform>? all]) => _mapping(all ?? platforms)[c.id] ?? const [];
+
+  /// The main platform of a console: the one with the most games.
+  RommPlatform? platformFor(Console c, [List<RommPlatform>? all]) => platformsFor(c, all).firstOrNull;
+
+  /// Games on the server for a console, across all its platforms.
+  int romCountFor(Console c) => platformsFor(c).fold(0, (a, x) => a + x.romCount);
 
   List<RommPlatform>? _mappedList;
   Object? _mappedCatalog;
   String? _mappedSig;
-  Map<String, RommPlatform?> _mapped = const {};
+  Map<String, List<RommPlatform>> _mapped = const {};
 
-  Map<String, RommPlatform?> _mapping(List<RommPlatform> list) {
+  Map<String, List<RommPlatform>> _mapping(List<RommPlatform> list) {
     final sig = [
       for (final c in consoles) '${c.id}:${store.console(c.id).platformIdOverride}',
     ].join(',');
     if (identical(list, _mappedList) && identical(catalog, _mappedCatalog) && sig == _mappedSig) return _mapped;
 
-    // Best contained-match score per platform across all consoles.
+    final usable = list.where((x) => !x.fsSlug.startsWith('.')).toList();
+    // Best score per platform across all consoles, for partial matches.
     final bestFor = <int, int>{};
-    for (final x in list) {
+    for (final x in usable) {
       for (final c in consoles) {
         final sc = _score(c, x);
         if (sc > (bestFor[x.id] ?? 0)) bestFor[x.id] = sc;
       }
     }
-    final out = <String, RommPlatform?>{};
+    final out = <String, List<RommPlatform>>{};
     for (final c in consoles) {
       final override = store.console(c.id).platformIdOverride;
       final picked = override == null ? null : list.where((x) => x.id == override).firstOrNull;
       if (picked != null) {
-        out[c.id] = picked;
+        out[c.id] = [picked];
         continue;
       }
-      RommPlatform? best;
-      var bestRank = -1;
-      for (final x in list) {
-        final sc = _score(c, x);
-        if (sc == 0) continue;
-        // A partial match only counts for the console it fits best.
-        if (sc < _exactName && sc < (bestFor[x.id] ?? 0)) continue;
-        final rank = (x.romCount > 0 ? 10000 : 0) + sc;
-        if (rank > bestRank || (rank == bestRank && best != null && x.romCount > best.romCount)) {
-          best = x;
-          bestRank = rank;
-        }
-      }
-      out[c.id] = best;
+      final mine = [
+        for (final x in usable)
+          if (_score(c, x) case final sc when sc >= _exactName || (sc > 0 && sc >= (bestFor[x.id] ?? 0))) x,
+      ]..sort((a, b) => b.romCount.compareTo(a.romCount));
+      out[c.id] = mine;
     }
     _mappedList = list;
     _mappedCatalog = catalog;
@@ -209,30 +208,43 @@ class RommSession extends ChangeNotifier {
   /// RomM platforms with games that no console picked up, for the library
   /// to point out (and console settings to fix by hand).
   List<RommPlatform> get unmatchedPlatforms {
-    final used = {for (final c in consoles) platformFor(c)?.id};
+    final used = {for (final c in consoles) ...platformsFor(c).map((x) => x.id)};
     return platforms.where((x) => x.romCount > 0 && !used.contains(x.id)).toList();
   }
 
   static String _norm(String s) => s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
 
   Console? consoleForPlatform(int platformId) =>
-      consoles.where((c) => platformFor(c)?.id == platformId).firstOrNull;
+      consoles.where((c) => platformsFor(c).any((x) => x.id == platformId)).firstOrNull;
 
   /// Platform ids of enabled consoles.
   Set<int> get enabledPlatformIds => {
         for (final c in consoles)
-          if (store.console(c.id).enabled && platformFor(c) != null) platformFor(c)!.id,
+          if (store.console(c.id).enabled) ...platformsFor(c).map((x) => x.id),
       };
 
   // ------------------------------------------------------------------ folders
 
   String defaultFolder(Console c) => c.romm?.folder ?? c.id;
 
-  /// The folder a console's games go into.
+  /// The folder a console's games go into: the one set in console settings,
+  /// else its ES-DE folder, else (when that doesn't exist yet) any spelling
+  /// of it already on disk, e.g. "switch2" for "switch-2".
   String folderFor(Console c) {
     final cfg = store.console(c.id);
     if (cfg.customDir != null) return cfg.customDir!;
-    return p.join(store.romsRoot, cfg.folderName ?? defaultFolder(c));
+    if (cfg.folderName != null) return p.join(store.romsRoot, cfg.folderName!);
+    final main = p.join(store.romsRoot, defaultFolder(c));
+    try {
+      if (Directory(main).existsSync()) return main;
+      for (final alt in [...?c.romm?.slugs]) {
+        final dir = p.join(store.romsRoot, alt);
+        if (Directory(dir).existsSync()) return dir;
+      }
+    } catch (_) {
+      // Unreadable root: fall back to the ES-DE folder.
+    }
+    return main;
   }
 
   bool unzipFor(Console c) => store.console(c.id).unzip ?? c.romm?.unzip ?? false;
@@ -275,8 +287,19 @@ class RommSession extends ChangeNotifier {
     return Ownership(exact, anyVersion || (consoleId != null && consolesWithIt.contains(consoleId)), elsewhere);
   }
 
-  /// Unidentified games are hidden unless the user opts in.
-  bool shown(Rom r) => r.identified || store.showUnidentified;
+  /// Unidentified games are hidden unless the user opts in, except on
+  /// platforms RomM itself couldn't identify (a folder it doesn't know, like
+  /// "SEGA Genesis"): there no game can be identified, and hiding them would
+  /// leave the console empty.
+  ///
+  /// ES-DE's systeminfo.txt, which it puts in every system folder, is never
+  /// a game: RomM lists it as one, so it's dropped here.
+  bool shown(Rom r) {
+    if (r.fsName.toLowerCase() == 'systeminfo.txt') return false;
+    if (r.identified || store.showUnidentified) return true;
+    final pl = platforms.where((x) => x.id == r.platformId).firstOrNull;
+    return pl != null && !pl.identified;
+  }
 
   // ------------------------------------------------------------------ artwork
 

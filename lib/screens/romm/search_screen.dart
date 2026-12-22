@@ -71,7 +71,7 @@ class _SearchScreenState extends State<SearchScreen> {
     });
     final supported = {
       for (final c in s.consoles)
-        if (s.platformFor(c) case final p?) p.id,
+        for (final p in s.platformsFor(c)) p.id,
     };
     try {
       final page = await api.roms(search: q, limit: 120, orderBy: '');

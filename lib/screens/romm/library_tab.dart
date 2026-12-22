@@ -47,10 +47,10 @@ class _LibraryTabState extends State<LibraryTab> {
       final consoles = enabled
           .where((c) => _maker == 'All' || c.maker == _maker)
           .map((c) => (c, s.platformFor(c)))
-          .where((e) => !_hasGamesOnly || (e.$2?.romCount ?? 0) > 0)
+          .where((e) => !_hasGamesOnly || s.romCountFor(e.$1) > 0)
           .where((e) => !s.onDeviceOnly || s.localCount(e.$1.id) > 0)
           .toList();
-      final totalGames = enabled.fold<int>(0, (a, c) => a + (s.platformFor(c)?.romCount ?? 0));
+      final totalGames = enabled.fold<int>(0, (a, c) => a + s.romCountFor(c));
       final tabs = UnderlineTabs<String>(
         items: [
           for (final e in makers.entries)
@@ -71,7 +71,7 @@ class _LibraryTabState extends State<LibraryTab> {
           (context, i) {
             final (c, p) = consoles[i];
             return ConsoleCard(c,
-                count: s.onDeviceOnly ? s.localCount(c.id) : p?.romCount,
+                count: s.onDeviceOnly ? s.localCount(c.id) : (p == null ? null : s.romCountFor(c)),
                 available: p != null,
                 compact: !wide,
                 onTap: () => openConsole(context, c));

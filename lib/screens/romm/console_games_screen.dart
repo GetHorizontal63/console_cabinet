@@ -73,8 +73,8 @@ class _ConsoleGamesScreenState extends State<ConsoleGamesScreen> {
     super.dispose();
   }
 
-  void _maybeReload(int? platformId, int libVersion) {
-    final key = '$platformId|$_query|${_sort.name}|$libVersion';
+  void _maybeReload(String platformIds, int libVersion) {
+    final key = '$platformIds|$_query|${_sort.name}|$libVersion';
     if (key == _loadedFor) return;
     _loadedFor = key;
     scheduleMicrotask(() {
@@ -85,9 +85,10 @@ class _ConsoleGamesScreenState extends State<ConsoleGamesScreen> {
   Future<void> _loadPage({required bool reset}) async {
     final s = context.romm;
     final console = s.consoleById(widget.consoleId);
-    final p = console == null ? null : s.platformFor(console);
+    // Every RomM folder that holds this console's games, read as one list.
+    final ids = console == null ? const <int>[] : [for (final x in s.platformsFor(console)) x.id];
     final api = s.client;
-    if (p == null || api == null) return;
+    if (ids.isEmpty || api == null) return;
     if (_loading && !reset) return;
     final gen = reset ? ++_gen : _gen;
     setState(() {
@@ -96,7 +97,7 @@ class _ConsoleGamesScreenState extends State<ConsoleGamesScreen> {
     });
     try {
       final page = await api.roms(
-        platformId: p.id,
+        platformIds: ids,
         search: _query,
         offset: reset ? 0 : _roms.length,
         limit: 80,
@@ -127,9 +128,9 @@ class _ConsoleGamesScreenState extends State<ConsoleGamesScreen> {
   Future<void> _downloadAllMissing() async {
     final s = context.romm;
     final console = s.consoleById(widget.consoleId)!;
-    final p = s.platformFor(console);
+    final ids = [for (final x in s.platformsFor(console)) x.id];
     final api = s.client;
-    if (p == null || api == null) return;
+    if (ids.isEmpty || api == null) return;
     var cancelled = false;
     showDialog<void>(
       context: context,
@@ -146,7 +147,7 @@ class _ConsoleGamesScreenState extends State<ConsoleGamesScreen> {
     try {
       var off = 0;
       while (true) {
-        final page = await api.roms(platformId: p.id, offset: off, limit: 500);
+        final page = await api.roms(platformIds: ids, offset: off, limit: 500);
         all.addAll(page.items);
         off += page.items.length;
         if (page.items.isEmpty || off >= page.total) break;
@@ -218,10 +219,10 @@ class _ConsoleGamesScreenState extends State<ConsoleGamesScreen> {
         return const PushedFrame(active: ShellTab.library, child: EmptyState('Unknown console'));
       }
       final platform = s.platformFor(console);
-      _maybeReload(platform?.id, s.libraryVersion);
+      _maybeReload(s.platformsFor(console).map((x) => x.id).join(','), s.libraryVersion);
       final wide = isWide(context);
 
-      final hiddenCount = s.store.showUnidentified ? 0 : _roms.where((r) => !r.identified).length;
+      final hiddenCount = _roms.where((r) => !s.shown(r)).length;
       // Versions of the same game collapse into one tile; the game page lets the user choose.
       final groups = groupRoms(_roms.where(s.shown));
       final owned = {for (final g in groups) g.key: s.ownership(g.versions, console.id)};

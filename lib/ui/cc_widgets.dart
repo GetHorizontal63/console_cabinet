@@ -176,7 +176,8 @@ class _NotchPainter extends CustomPainter {
   bool shouldRepaint(_NotchPainter old) => old.color != color;
 }
 
-/// Full-width hairline that steps down around a centred label, with slanted notches.
+/// Full-width hairline broken by a centred label, with a slanted notch on
+/// each side. Lines, notches and label share one centre line.
 class SectionRule extends StatelessWidget {
   const SectionRule(this.label, {super.key, this.size = 13});
   final String label;
@@ -187,17 +188,15 @@ class SectionRule extends StatelessWidget {
     final rule = Cc.fgA(0.3);
     return SizedBox(
       height: size + 24,
-      child: Row(children: [
+      child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
         Expanded(child: Container(height: 1, color: rule)),
         const _Notch(),
         Padding(
-          padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
           child: TrackedText(label.toUpperCase(), style: CcType.label(size, color: Cc.fg)),
         ),
-        const Padding(padding: EdgeInsets.only(top: 14), child: _Notch()),
-        Expanded(
-          child: Padding(padding: const EdgeInsets.only(top: 12), child: Container(height: 1, color: rule)),
-        ),
+        const _Notch(),
+        Expanded(child: Container(height: 1, color: rule)),
       ]),
     );
   }

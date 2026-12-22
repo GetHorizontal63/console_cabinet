@@ -125,21 +125,42 @@ class RommPlatform {
     required this.fsSlug,
     required this.name,
     required this.romCount,
+    this.identified = true,
   });
 
-  factory RommPlatform.parse(Map<String, dynamic> o) => RommPlatform(
-        id: _int(o, 'id') ?? 0,
-        slug: _str(o, 'slug') ?? '',
-        fsSlug: _str(o, 'fs_slug') ?? '',
-        name: _str(o, 'display_name') ?? _str(o, 'custom_name') ?? _str(o, 'name') ?? '',
-        romCount: _int(o, 'rom_count') ?? 0,
-      );
+  static const _sourceIds = [
+    'igdb_id', 'moby_id', 'ss_id', 'ra_id', 'launchbox_id', 'hasheous_id', 'tgdb_id', 'flashpoint_id',
+  ];
+
+  factory RommPlatform.parse(Map<String, dynamic> o) {
+    // RomM's own flag when it sends one, else "linked to any metadata source".
+    // Servers that send neither count as identified.
+    final un = _bool(o, 'is_unidentified');
+    final id = _bool(o, 'is_identified');
+    final present = _sourceIds.where(o.containsKey).toList();
+    final identified = un != null
+        ? !un
+        : id ?? (present.isEmpty || present.any((k) => o[k] != null));
+    return RommPlatform(
+      id: _int(o, 'id') ?? 0,
+      slug: _str(o, 'slug') ?? '',
+      fsSlug: _str(o, 'fs_slug') ?? '',
+      name: _str(o, 'display_name') ?? _str(o, 'custom_name') ?? _str(o, 'name') ?? '',
+      romCount: _int(o, 'rom_count') ?? 0,
+      identified: identified,
+    );
+  }
 
   final int id;
   final String slug;
   final String fsSlug;
   final String name;
   final int romCount;
+
+  /// RomM knows which platform this is (matched to IGDB or another source).
+  /// A folder it doesn't recognise, like "SEGA Genesis", isn't, and none of
+  /// its games can be identified either.
+  final bool identified;
 }
 
 /// The signed-in user's tracking data for a ROM.

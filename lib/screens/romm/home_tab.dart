@@ -111,11 +111,11 @@ class _HomeTabState extends State<HomeTab> {
       final anyGames = s.platforms.any((p) => p.romCount > 0);
       final rowFutures = <Future<(Console, List<GameGroup>)>>[];
       for (final c in s.consoles) {
-        final p = s.platformFor(c);
-        if (p == null) continue;
-        if (p.romCount == 0 && anyGames) continue;
+        final ids = [for (final x in s.platformsFor(c)) x.id];
+        if (ids.isEmpty) continue;
+        if (s.romCountFor(c) == 0 && anyGames) continue;
         if (!s.store.console(c.id).enabled) continue;
-        rowFutures.add(safe(api.roms(platformId: p.id, limit: 36)).then((r) => (c, groupRoms(r).take(14).toList())));
+        rowFutures.add(safe(api.roms(platformIds: ids, limit: 36)).then((r) => (c, groupRoms(r).take(14).toList())));
       }
       final rows = (await Future.wait(rowFutures)).where((r) => r.$2.isNotEmpty).toList();
       final data = _HomeData(
@@ -192,7 +192,7 @@ class _HomeTabState extends State<HomeTab> {
         for (final (c, groups) in _data.rows)
           _PosterRow(
             title: c.shortName,
-            kicker: '${c.maker} · ${s.platformFor(c)?.romCount ?? groups.length} games',
+            kicker: '${c.maker} · ${s.romCountFor(c) > 0 ? s.romCountFor(c) : groups.length} games',
             groups: groups,
             consoleId: c.id,
             mobile: !wide,

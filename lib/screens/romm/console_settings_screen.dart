@@ -50,6 +50,7 @@ class _ConsoleSettingsScreenState extends State<ConsoleSettingsScreen> {
       final defaultUnzip = c.romm?.unzip ?? false;
       final unzip = s.unzipFor(c);
       final matched = s.platformFor(c);
+      final all = s.platformsFor(c);
       final wide = isWide(context);
 
       Future<void> pickFolder() async {
@@ -141,12 +142,12 @@ class _ConsoleSettingsScreenState extends State<ConsoleSettingsScreen> {
       ]);
 
       final platform = SettingBlock(
-        header: 'RomM platform',
-        title: matched == null ? 'Not matched' : matched.name,
+        header: all.length > 1 ? 'RomM platforms · ${all.length}' : 'RomM platform',
+        title: matched == null ? 'Not matched' : all.map((x) => x.name).toSet().join(' + '),
         subtitle: matched == null
             ? 'No RomM platform matches. Choose one.'
-            : '${matched.slug} · ${matched.romCount} games · '
-                '${cfg.platformIdOverride == null ? 'matched automatically by slug' : 'chosen manually'}',
+            : '${all.map((x) => '${x.fsSlug} (${x.romCount})').join(', ')} · ${s.romCountFor(c)} games · '
+                '${cfg.platformIdOverride == null ? 'every matching folder, found automatically' : 'chosen manually'}',
         subtitleColor: matched == null ? Cc.warn : null,
         trailing: PopupMenuButton<int>(
           tooltip: 'Choose platform',
@@ -156,7 +157,9 @@ class _ConsoleSettingsScreenState extends State<ConsoleSettingsScreen> {
             PopupMenuItem(value: -1, child: TrackedText('AUTOMATIC', style: CcType.label(11, color: Cc.fg))),
             const PopupMenuDivider(),
             for (final p in [...s.platforms]..sort((a, b) => a.name.compareTo(b.name)))
-              PopupMenuItem(value: p.id, child: Text('${p.name} · ${p.romCount}', style: CcType.body(12, color: Cc.fg))),
+              PopupMenuItem(
+                  value: p.id,
+                  child: Text('${p.name} · ${p.fsSlug} · ${p.romCount}', style: CcType.body(12, color: Cc.fg))),
           ],
           child: IgnorePointer(
             child: CcButton(wide ? 'Choose platform' : 'Choose', () {}, trailingIcon: Icons.arrow_drop_down, height: 36),

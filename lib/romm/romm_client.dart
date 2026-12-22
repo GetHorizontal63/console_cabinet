@@ -123,8 +123,11 @@ class RommClient {
   }
 
   /// [orderBy] empty leaves ordering to the server.
+  /// [platformIds] reads several platforms at once (a console whose games
+  /// sit in more than one RomM folder); RomM 3.x only takes the first.
   Future<RomPage> roms({
     int? platformId,
+    List<int>? platformIds,
     String? search,
     int offset = 0,
     int limit = 60,
@@ -133,8 +136,8 @@ class RommClient {
     Map<String, Object?> extra = const {},
   }) async {
     final body = await _get(['api', 'roms'], {
-      'platform_ids': platformId, // RomM 4+
-      'platform_id': platformId, // RomM 3.x
+      'platform_ids': platformIds ?? platformId, // RomM 4+
+      'platform_id': platformIds?.firstOrNull ?? platformId, // RomM 3.x
       'search_term': (search == null || search.trim().isEmpty) ? null : search.trim(),
       'offset': offset,
       'limit': limit,

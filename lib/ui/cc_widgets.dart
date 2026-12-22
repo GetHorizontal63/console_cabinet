@@ -813,10 +813,11 @@ class FocusCarousel<T> extends StatefulWidget {
 class _FocusCarouselState<T> extends State<FocusCarousel<T>> {
   int _i = 0;
 
+  /// Wraps around, so both sides of the focused card always show games.
   void _go(int i) {
     final n = widget.items.length;
     if (n == 0) return;
-    setState(() => _i = i.clamp(0, n - 1).toInt());
+    setState(() => _i = ((i % n) + n) % n);
   }
 
   @override
@@ -825,12 +826,10 @@ class _FocusCarouselState<T> extends State<FocusCarousel<T>> {
     if (_i >= items.length) _i = math.max(0, items.length - 1);
     if (items.isEmpty) return const SizedBox.shrink();
     final m = widget.mobile;
-    final sizes = m
-        ? const [Size(190, 253), Size(132, 176)]
-        : const [Size(250, 333), Size(210, 280), Size(175, 233)];
-    final reach = sizes.length - 1;
-    final stackH = sizes[0].height + 32;
-    final gap = m ? 30.0 : 20.0;
+    final n = items.length;
+    final first = m ? const Size(190, 253) : const Size(250, 333);
+    final stackH = first.height + 32;
+    final gap = m ? 14.0 : 20.0;
 
     return CallbackShortcuts(
       bindings: {
@@ -842,6 +841,19 @@ class _FocusCarouselState<T> extends State<FocusCarousel<T>> {
           LayoutBuilder(builder: (context, box) {
             final w = box.maxWidth;
             final cx = w / 2;
+            // As many rings of cards as fit the width, each a little smaller,
+            // the outermost allowed to peek past the edge. Never more than
+            // there are games, so nothing is shown twice.
+            final sizes = <Size>[first];
+            var used = first.width / 2;
+            final minW = m ? 104.0 : 150.0;
+            while (sizes.length < 9) {
+              final nw = math.max(minW, sizes.last.width * 0.88);
+              if (used + gap + nw * 0.6 > cx) break;
+              used += gap + nw;
+              sizes.add(Size(nw, nw * 4 / 3));
+            }
+            final reach = math.min(sizes.length - 1, (n - 1) ~/ 2);
             // Centre offsets for each ring of cards.
             final offs = <double>[0];
             for (var r = 1; r <= reach; r++) {
@@ -850,12 +862,12 @@ class _FocusCarouselState<T> extends State<FocusCarousel<T>> {
             final cards = <Widget>[];
             for (var r = reach; r >= 0; r--) {
               for (final sign in r == 0 ? const [1] : const [-1, 1]) {
-                final idx = _i + sign * r;
-                if (idx < 0 || idx >= items.length) continue;
+                final idx = (((_i + sign * r) % n) + n) % n;
                 final s = sizes[r];
                 final left = cx + sign * offs[r] - s.width / 2;
                 Widget card = widget.card(context, items[idx], r == 0);
-                if (r > 0) card = Dimmed(brightness: r == 1 ? 0.7 : 0.45, child: card);
+                // Neighbours stay in colour, stepping down gently so they still read.
+                if (r > 0) card = Dimmed(brightness: math.max(0.5, 0.9 - 0.1 * r), grey: false, child: card);
                 cards.add(AnimatedPositioned(
                   key: ValueKey(idx),
                   duration: const Duration(milliseconds: 280),
@@ -901,8 +913,8 @@ class _FocusCarouselState<T> extends State<FocusCarousel<T>> {
               if (!m)
                 IconButton(
                   tooltip: 'Previous',
-                  onPressed: _i > 0 ? () => _go(_i - 1) : null,
-                  icon: Icon(Icons.keyboard_double_arrow_left, color: _i > 0 ? Cc.fg : Cc.faint),
+                  onPressed: n > 1 ? () => _go(_i - 1) : null,
+                  icon: Icon(Icons.keyboard_double_arrow_left, color: n > 1 ? Cc.fg : Cc.faint),
                 ),
               Expanded(child: Container(height: 1, color: Cc.fgA(0.25))),
               const SizedBox(width: 12),
@@ -915,8 +927,8 @@ class _FocusCarouselState<T> extends State<FocusCarousel<T>> {
               if (!m)
                 IconButton(
                   tooltip: 'Next',
-                  onPressed: _i < items.length - 1 ? () => _go(_i + 1) : null,
-                  icon: Icon(Icons.keyboard_double_arrow_right, color: _i < items.length - 1 ? Cc.fg : Cc.faint),
+                  onPressed: n > 1 ? () => _go(_i + 1) : null,
+                  icon: Icon(Icons.keyboard_double_arrow_right, color: n > 1 ? Cc.fg : Cc.faint),
                 ),
             ]),
           ),

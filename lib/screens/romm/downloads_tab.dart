@@ -5,6 +5,7 @@ import '../../romm/romm_models.dart';
 import '../../ui/cc_widgets.dart';
 import '../../ui/romm_actions.dart';
 import '../../ui/romm_widgets.dart';
+import '../../ui/shell.dart';
 import '../../ui/theme.dart';
 
 /// Active and finished RomM downloads.
@@ -51,17 +52,12 @@ class DownloadsTab extends StatelessWidget {
 
       if (wide) {
         final size = MediaQuery.sizeOf(context);
-        final w = size.width;
-        final stripLeft = (w * 0.083).clamp(40.0, 200.0).toDouble();
-        final left = stripLeft + 260;
+        final side = DesktopPage.sideOf(context);
         final cover = now == null ? null : s.coverFor(now.rom);
-        return Stack(children: [
-          Positioned.fill(child: GuideLines(xs: const [0.70], ys: const [230])),
+        return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          SizedBox(width: side),
           // Tall portrait strip: the game downloading now.
-          Positioned(
-            left: stripLeft,
-            top: 0,
-            bottom: 0,
+          SizedBox(
             width: 200,
             child: Stack(fit: StackFit.expand, children: [
               const PortraitColumn(),
@@ -93,18 +89,19 @@ class DownloadsTab extends StatelessWidget {
               ),
             ]),
           ),
-          ListView(padding: EdgeInsets.fromLTRB(left, 176, (w * 0.08).clamp(40.0, 200.0).toDouble(), 80), children: [
-            Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Expanded(child: PageTitle('Downloads', code: 'DL-QUEUE ▾', second: summary, size: 50, maxLines: 1)),
-              const SizedBox(width: 20),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Row(children: [buttons[0], const SizedBox(width: 10), buttons[1]]),
-              ),
-            ]),
-            const SizedBox(height: 40),
-            ConstrainedBox(constraints: const BoxConstraints(maxWidth: 900), child: Align(alignment: Alignment.topLeft, child: list)),
-          ]),
+          Expanded(
+            child: DesktopPage(
+              header: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Expanded(child: PageTitle('Downloads', code: 'DL-QUEUE ▾', second: summary, size: 50, maxLines: 1)),
+                const SizedBox(width: 20),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Row(children: [buttons[0], const SizedBox(width: 10), buttons[1]]),
+                ),
+              ]),
+              slivers: [SliverToBoxAdapter(child: list)],
+            ),
+          ),
         ]);
       }
 

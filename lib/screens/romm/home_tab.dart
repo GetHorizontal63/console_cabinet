@@ -10,6 +10,7 @@ import '../../romm/romm_models.dart';
 import '../../ui/cc_widgets.dart';
 import '../../ui/romm_actions.dart';
 import '../../ui/romm_widgets.dart';
+import '../../ui/shell.dart';
 import '../../ui/theme.dart';
 
 class _HomeData {
@@ -105,7 +106,7 @@ class _HomeTabState extends State<HomeTab> {
     try {
       Future<List<Rom>> safe(Future<RomPage> f) =>
           f.then((p) => p.items.where(s.shown).toList()).catchError((_) => <Rom>[]);
-      final jump = safe(api.roms(limit: 12, orderBy: 'last_played', orderDir: 'desc', extra: {'last_played': true}));
+      final jump = safe(api.roms(limit: 30, orderBy: 'last_played', orderDir: 'desc', extra: {'last_played': true}));
       final recent = safe(api.roms(limit: 24, orderBy: 'id', orderDir: 'desc'));
       final anyGames = s.platforms.any((p) => p.romCount > 0);
       final rowFutures = <Future<(Console, List<GameGroup>)>>[];
@@ -211,123 +212,193 @@ class _HomeTabState extends State<HomeTab> {
         onRefresh: _refresh,
         color: Cc.accent,
         backgroundColor: Cc.ink,
-        child: ListView(padding: EdgeInsets.zero, physics: const AlwaysScrollableScrollPhysics(), children: children),
+        child: ListView(
+          padding: EdgeInsets.zero,
+          physics: const AlwaysScrollableScrollPhysics(),
+          // Lets the hero's art fade out past the desktop column instead of being cut off.
+          clipBehavior: Clip.none,
+          children: children,
+        ),
       );
     });
   }
 
   // ------------------------------------------------------------------ hero
 
+  /// Full details (screenshots, summary, genres) for hero games; list results
+  /// from RomM are trimmed. Fetched once per game, in the background.
+  final Map<int, Rom> _details = {};
+  final Set<int> _fetching = {};
+
+  Rom _rich(Rom r) {
+    final d = _details[r.id];
+    if (d != null) return d;
+    final api = context.romm.client;
+    if (api != null && _fetching.add(r.id)) {
+      api.rom(r.id).then((full) {
+        if (mounted) setState(() => _details[r.id] = full);
+      }).catchError((_) {});
+    }
+    return r;
+  }
+
+  /// Desktop hero, in the spirit of a console's big-screen mode: the game's
+  /// screenshot across the whole hero (fading out past the column), its
+  /// details and actions on the left, the box art on the right, and page
+  /// dashes for the featured picks.
   Widget _heroDesktop(BuildContext context) {
     final s = context.romm;
     final size = MediaQuery.sizeOf(context);
     final w = size.width;
-    final h = size.height.clamp(640.0, 940.0).toDouble();
+    final h = (size.height * 0.86).clamp(620.0, 980.0).toDouble();
+    final side = DesktopPage.sideOf(context);
     final hero = _heroGame;
-    final rom = hero?.$1.primary;
-    final cover = rom == null ? null : s.coverFor(rom);
-    final colW = (w * 0.35).clamp(380.0, 620.0).toDouble();
+    final base = hero?.$1.primary;
+    final rom = base == null ? null : _rich(base);
     final f = hero?.$2;
+    final cover = rom == null ? null : s.coverFor(rom);
+    final shots = rom?.screenshots ?? const <String>[];
+    final shot = shots.isEmpty ? null : s.client?.resolveAsset(shots.first);
+    final coverW = (w * 0.19).clamp(200.0, 320.0).toDouble();
+    final textW = math.min(700.0, w - coverW - side * 3);
+    final tags = rom == null
+        ? const <String>[]
+        : [
+            ...rom.genres.take(3),
+            if (rom.score != null) 'Rated ${rom.score}',
+            ...rom.regions.take(2),
+            if (rom.sizeBytes > 0) formatBytes(rom.sizeBytes),
+          ];
+    final summary = rom?.summary?.trim();
+    final backdrop = shot != null
+        ? RommImage(shot, fit: BoxFit.cover)
+        : cover != null
+            ? BlurredArt(cover, sigma: 16, opacity: 0.6)
+            : const SizedBox.shrink();
+    final dashes = math.min(_featured.length, 10);
+    final dashStart = (_f - dashes + 1).clamp(0, math.max(0, _featured.length - dashes)).toInt();
 
     return SizedBox(
       height: h,
-      child: Stack(clipBehavior: Clip.hardEdge, children: [
-        // Greyscale art full-bleed behind everything.
-        Positioned.fill(child: BlurredArt(cover, sigma: 26, opacity: Cc.dark ? 0.32 : 0.22, grey: true)),
+      child: Stack(clipBehavior: Clip.none, children: [
+        // The game's screenshot across the hero, running past the column and fading out.
         Positioned.fill(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: RadialGradient(
-                center: const Alignment(0, -0.4),
-                radius: 1.0,
-                colors: [Cc.glowTop.withValues(alpha: 0.35), Cc.bg.withValues(alpha: 0.6), Cc.bg],
-                stops: const [0, 0.5, 1],
-              ),
-            ),
-          ),
-        ),
-        Positioned.fill(child: GuideLines(xs: const [0.18, 0.82], ys: [h * 0.33], height: h)),
-        // The portrait column: the game in full colour, fading into the page.
-        Positioned(
-          left: (w - colW) / 2,
-          top: 0,
-          width: colW,
-          height: h,
-          child: Stack(fit: StackFit.expand, children: [
-            const PortraitColumn(borders: true),
-            if (cover != null)
-              FadeDown(
-                from: 0.3,
-                child: Padding(
-                  padding: EdgeInsets.only(bottom: h * 0.3),
-                  child: CoverArt(cover, alignment: Alignment.topCenter),
+          child: BleedFade(
+            child: ClipRect(
+              child: Stack(fit: StackFit.expand, children: [
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 600),
+                  child: KeyedSubtree(
+                    key: ValueKey(shot ?? cover ?? ''),
+                    child: Opacity(opacity: Cc.dark ? 0.85 : 0.6, child: backdrop),
+                  ),
                 ),
-              ),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Cc.bg.withValues(alpha: 0), Cc.bg.withValues(alpha: 0), Cc.bg],
-                  stops: const [0, 0.5, 0.95],
+                // Dark where the text sits, and into the page at the bottom.
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [Cc.bg.withValues(alpha: 0.94), Cc.bg.withValues(alpha: 0.6), Cc.bg.withValues(alpha: 0.12)],
+                      stops: const [0, 0.42, 1],
+                    ),
+                  ),
                 ),
-              ),
-            ),
-          ]),
-        ),
-        if (f != null) Positioned(left: 60, top: h * 0.38, child: _FeaturedPager(_featured, _f, (i) => setState(() => _f = i))),
-        if (rom != null)
-          Positioned(
-            right: 0,
-            top: h * 0.33 - 16,
-            child: Row(children: [
-              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Text('PLATFORM:', style: CcType.label(11, color: Cc.accent)),
-                Text(rom.platformName, style: CcType.body(12, color: Cc.fg)),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Cc.bg.withValues(alpha: 0.8), Cc.bg.withValues(alpha: 0), Cc.bg.withValues(alpha: 0), Cc.bg],
+                      stops: const [0, 0.2, 0.6, 1],
+                    ),
+                  ),
+                ),
               ]),
-              const SizedBox(width: 10),
-              const RingDot(size: 12),
-              Container(width: (w * 0.18).clamp(120.0, 320.0).toDouble(), height: 1, color: Cc.fgA(0.25)),
-            ]),
+            ),
           ),
-        if (hero != null)
+        ),
+        if (rom != null && hero != null)
           Positioned(
-            left: 0,
-            right: 0,
-            top: h * 0.64,
-            child: Column(children: [
-              Text([rom!.platformName, if (rom.releaseYear != null) '${rom.releaseYear}'].join(' · ').toUpperCase(),
-                  textAlign: TextAlign.center, style: CcType.kicker(15, color: Cc.fg)),
-              const SizedBox(height: 10),
-              Padding(
-                padding: EdgeInsets.symmetric(horizontal: w * 0.14),
-                child: Text(rom.name.toUpperCase(),
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: CcType.display(math.min(60.0, w * 0.04))),
-              ),
+            left: side,
+            bottom: h * 0.15,
+            width: textW,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              if (f != null) ...[
+                Row(children: [
+                  const TargetDot(size: 14),
+                  const SizedBox(width: 10),
+                  Text(f.label.toUpperCase(), style: CcType.label(13, color: Cc.accent)),
+                  const SizedBox(width: 12),
+                  Flexible(
+                    child: Text(f.detail, maxLines: 1, overflow: TextOverflow.ellipsis, style: CcType.body(12, color: Cc.dim)),
+                  ),
+                ]),
+                const SizedBox(height: 18),
+              ],
+              Text([rom.platformName, if (rom.releaseYear != null) '${rom.releaseYear}'].join(' · ').toUpperCase(),
+                  style: CcType.kicker(13, color: Cc.fg)),
+              const SizedBox(height: 12),
+              Text(rom.name.toUpperCase(),
+                  maxLines: 2, overflow: TextOverflow.ellipsis, style: CcType.display(math.min(76.0, w * 0.045))),
+              if (tags.isNotEmpty) ...[
+                const SizedBox(height: 18),
+                Wrap(spacing: 8, runSpacing: 8, children: [for (final t in tags) CcTag(t, size: 9.5, muted: true)]),
+              ],
+              if (summary != null && summary.isNotEmpty) ...[
+                const SizedBox(height: 18),
+                Text(summary, maxLines: 4, overflow: TextOverflow.ellipsis, style: CcType.body(14, color: Cc.body)),
+              ],
               const SizedBox(height: 28),
-              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                CcButton('View game', () => openGame(context, hero.$1), kind: CcButtonKind.inverse),
+              Row(children: [
+                _GetButton(hero.$1, height: 46),
                 const SizedBox(width: 12),
-                _GetButton(hero.$1),
+                CcButton('View game', () => openGame(context, hero.$1), kind: CcButtonKind.inverse, height: 46),
               ]),
             ]),
           )
         else if (_loading)
-          Positioned(left: 0, right: 0, top: h * 0.64, child: const Loading(height: 60)),
+          Positioned(left: side, bottom: h * 0.25, width: 200, child: const Loading(height: 40)),
+        if (cover != null && rom != null)
+          Positioned(
+            right: side,
+            bottom: h * 0.15,
+            width: coverW,
+            height: coverW * 4 / 3,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 400),
+              child: DecoratedBox(
+                key: ValueKey(cover),
+                decoration: BoxDecoration(border: Border.all(color: Cc.line), boxShadow: Cc.glow(0.35, 40)),
+                child: ClipRect(child: CoverArt(cover, title: rom.name)),
+              ),
+            ),
+          ),
         Positioned(
-          left: 0,
-          right: 0,
-          bottom: 26,
-          child: Center(child: Icon(Icons.keyboard_double_arrow_down, size: 20, color: Cc.fg)),
-        ),
-        const Positioned(left: 40, bottom: 26, child: CodeLabel('CC-HOME 01 ▾')),
-        Positioned(
-          right: 40,
-          bottom: 16,
-          child: CcIconBox(Icons.refresh, _refresh, tooltip: 'Refresh library', busy: s.refreshing),
+          left: side,
+          right: side,
+          bottom: h * 0.05,
+          child: Row(children: [
+            const CodeLabel('CC-HOME 01 ▾'),
+            const Spacer(),
+            for (var i = dashStart; i < dashStart + dashes; i++)
+              Semantics(
+                button: true,
+                label: 'Featured ${i + 1}',
+                child: InkWell(
+                  onTap: () => setState(() => _f = i),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 10),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 250),
+                      width: i == _f ? 40 : 22,
+                      height: 3,
+                      color: i == _f ? Cc.accent : Cc.fgA(0.3),
+                    ),
+                  ),
+                ),
+              ),
+            const SizedBox(width: 18),
+            CcIconBox(Icons.refresh, _refresh, tooltip: 'Refresh library', busy: s.refreshing),
+          ]),
         ),
       ]),
     );
@@ -514,7 +585,8 @@ class _GetButton extends StatelessWidget {
           height: height, fontSize: fs, expand: expand);
     }
     if (s.ownership(g.versions, console.id).here) {
-      return CcButton('On device', null, icon: Icons.check, height: height, fontSize: fs, expand: expand);
+      return CcButton('Play', () => playGroup(context, g, console.id),
+          kind: CcButtonKind.accent, icon: Icons.play_arrow, height: height, fontSize: fs, expand: expand);
     }
     return CcButton('Download', () => downloadRom(context, rom, console.id),
         kind: CcButtonKind.accent, height: height, fontSize: fs, expand: expand);

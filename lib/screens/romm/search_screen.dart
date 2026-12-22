@@ -118,26 +118,29 @@ class _SearchScreenState extends State<SearchScreen> {
         prefixIcon: Icons.search,
       );
       final count = q.length < 2 ? null : _loading ? 'Searching…' : '${_results.length} matches';
-      final pad = wide ? EdgeInsets.fromLTRB((MediaQuery.sizeOf(context).width * 0.08).clamp(40.0, 160.0).toDouble(), 0, 40, 0)
-          : const EdgeInsets.symmetric(horizontal: 18);
-      final top = wide ? 130.0 : MediaQuery.paddingOf(context).top + 28;
+      final header = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        PageTitle('Search', code: wide ? 'SRCH ALL ▾' : null, second: count, size: wide ? 50 : 30),
+        SizedBox(height: wide ? 24 : 16),
+        ConstrainedBox(constraints: const BoxConstraints(maxWidth: 620), child: field),
+        if (_error != null) ...[
+          const SizedBox(height: 12),
+          Text(_error!, style: CcType.body(12, color: Cc.error)),
+        ],
+        SizedBox(height: wide ? 12 : 18),
+      ]);
+      if (wide) {
+        return PushedFrame(
+          active: null,
+          child: DesktopPage(header: header, slivers: [_resultsSliver(wide, q)]),
+        );
+      }
+      const pad = EdgeInsets.symmetric(horizontal: 18);
       return PushedFrame(
         active: null,
         child: CustomScrollView(slivers: [
           SliverPadding(
-            padding: pad.copyWith(top: top),
-            sliver: SliverToBoxAdapter(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                PageTitle('Search', code: wide ? 'SRCH ALL ▾' : null, second: count, size: wide ? 50 : 30),
-                SizedBox(height: wide ? 24 : 16),
-                ConstrainedBox(constraints: const BoxConstraints(maxWidth: 620), child: field),
-                if (_error != null) ...[
-                  const SizedBox(height: 12),
-                  Text(_error!, style: CcType.body(12, color: Cc.error)),
-                ],
-                SizedBox(height: wide ? 28 : 18),
-              ]),
-            ),
+            padding: pad.copyWith(top: MediaQuery.paddingOf(context).top + 28),
+            sliver: SliverToBoxAdapter(child: header),
           ),
           SliverPadding(padding: pad, sliver: _resultsSliver(wide, q)),
         ]),

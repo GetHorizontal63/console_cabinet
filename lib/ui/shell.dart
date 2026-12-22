@@ -51,9 +51,127 @@ class DesktopWidth extends StatelessWidget {
     return Center(
       child: SizedBox(
         width: w,
-        child: MediaQuery(data: mq.copyWith(size: Size(w, mq.size.height)), child: child),
+        child: DesktopBleed(
+          bleed: (mq.size.width - w) / 2,
+          child: MediaQuery(data: mq.copyWith(size: Size(w, mq.size.height)), child: child),
+        ),
       ),
     );
+  }
+}
+
+/// Desktop page frame. The header (title and controls) stays pinned under the
+/// nav, anchored to the content's left edge; only [slivers] scroll, fading in
+/// under the header instead of being cut off.
+class DesktopPage extends StatelessWidget {
+  const DesktopPage({
+    super.key,
+    required this.header,
+    required this.slivers,
+    this.onRefresh,
+    this.controller,
+    this.bottom = 100,
+  });
+
+  final Widget header;
+  final List<Widget> slivers;
+  final Future<void> Function()? onRefresh;
+  final ScrollController? controller;
+  final double bottom;
+
+  /// Space below the nav before the header starts.
+  static const top = 108.0;
+
+  /// Left and right margin of desktop pages: titles and content share it.
+  static double sideOf(BuildContext context) =>
+      (MediaQuery.sizeOf(context).width * 0.035).clamp(24.0, 56.0).toDouble();
+
+  @override
+  Widget build(BuildContext context) {
+    final side = sideOf(context);
+    Widget scroll = CustomScrollView(
+      controller: controller,
+      physics: const AlwaysScrollableScrollPhysics(),
+      slivers: [
+        const SliverToBoxAdapter(child: SizedBox(height: 12)),
+        for (final s in slivers) SliverPadding(padding: EdgeInsets.symmetric(horizontal: side), sliver: s),
+        SliverToBoxAdapter(child: SizedBox(height: bottom)),
+      ],
+    );
+    scroll = ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (r) => LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: const [Color(0x00000000), Color(0xFF000000)],
+        stops: [0, r.height <= 0 ? 0 : (24 / r.height).clamp(0.0, 1.0).toDouble()],
+      ).createShader(r),
+      child: scroll,
+    );
+    final refresh = onRefresh;
+    if (refresh != null) {
+      scroll = RefreshIndicator(onRefresh: refresh, color: Cc.accent, backgroundColor: Cc.ink, child: scroll);
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(padding: EdgeInsets.fromLTRB(side, top, side, 12), child: header),
+      Expanded(child: scroll),
+    ]);
+  }
+}
+
+/// How far the window extends past the content column on each side.
+class DesktopBleed extends InheritedWidget {
+  const DesktopBleed({super.key, required this.bleed, required super.child});
+  final double bleed;
+
+  static double of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<DesktopBleed>()?.bleed ?? 0;
+
+  @override
+  bool updateShouldNotify(DesktopBleed old) => old.bleed != bleed;
+}
+
+/// A background that runs past the content column into the side gutters and
+/// fades out there, starting at the column's edge, instead of stopping hard.
+/// Use it for art and washes only; the column's content stays inside.
+class BleedFade extends StatelessWidget {
+  const BleedFade({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final bleed = DesktopBleed.of(context);
+    if (bleed <= 0) return child;
+    return LayoutBuilder(builder: (context, box) {
+      final total = box.maxWidth + bleed * 2;
+      final edge = bleed / total;
+      // Eased fall-off so the art dissolves rather than ending in a visible ramp.
+      const ease = [1.0, 0.82, 0.55, 0.3, 0.12, 0.0];
+      final stops = <double>[];
+      final alphas = <double>[];
+      for (var i = ease.length - 1; i >= 0; i--) {
+        stops.add(edge * (1 - i / (ease.length - 1)));
+        alphas.add(ease[i]);
+      }
+      final left = List.generate(stops.length, (i) => (stops[i], alphas[i]));
+      final all = [
+        ...left,
+        for (final e in left.reversed) (1 - e.$1, e.$2),
+      ];
+      return OverflowBox(
+        minWidth: total,
+        maxWidth: total,
+        alignment: Alignment.center,
+        child: ShaderMask(
+          blendMode: BlendMode.dstIn,
+          shaderCallback: (r) => LinearGradient(
+            colors: [for (final e in all) Color.fromRGBO(0, 0, 0, e.$2)],
+            stops: [for (final e in all) e.$1],
+          ).createShader(r),
+          child: child,
+        ),
+      );
+    });
   }
 }
 
@@ -226,7 +344,7 @@ class PushedFrame extends StatelessWidget {
         if (wide)
           Positioned.fill(
             child: DesktopWidth(
-              child: Stack(children: [
+              child: Stack(clipBehavior: Clip.none, children: [
                 Positioned.fill(child: child),
                 Positioned(
                   top: 0,

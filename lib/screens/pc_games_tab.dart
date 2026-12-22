@@ -1,11 +1,12 @@
 import 'dart:io';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../services/pc_library.dart';
 import '../ui/cc_widgets.dart';
+import '../ui/pc_store_settings.dart';
 import '../ui/romm_widgets.dart';
+import '../ui/shell.dart';
 import '../ui/theme.dart';
 
 enum _Sort {
@@ -69,49 +70,7 @@ class _PcGamesTabState extends State<PcGamesTab> {
     }
   }
 
-  /// Asks where [s] lives. Returns once a folder is saved, the store is marked
-  /// unused, or the dialog is dismissed (asked again next time).
-  Future<void> _askFolder(PcStore s, {bool notFound = false}) async {
-    String? problem;
-    while (mounted) {
-      final msg = problem;
-      final choice = await showDialog<String>(
-        context: context,
-        builder: (ctx) => CcDialog(
-          kicker: s.label,
-          title: notFound ? '${s.label} not found' : s.folderLabel,
-          body: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (notFound)
-              Text("It isn't in the usual place on this PC. Choose its folder, or skip it if you don't use ${s.label}.",
-                  style: CcType.body(12, color: Cc.dim)),
-            if (notFound) const SizedBox(height: 8),
-            Text(s.folderHelp, style: CcType.body(11.5, color: Cc.mute)),
-            if (msg != null) ...[
-              const SizedBox(height: 10),
-              Text(msg, style: CcType.body(11.5, color: Cc.error)),
-            ],
-          ]),
-          actions: [
-            CcButton("I don't use ${s.label}", () => Navigator.pop(ctx, 'skip'), height: 38, fontSize: 10),
-            CcButton('Choose folder', () => Navigator.pop(ctx, 'pick'),
-                kind: CcButtonKind.inverse, icon: Icons.folder_open, height: 38, fontSize: 10),
-          ],
-        ),
-      );
-      if (choice == 'skip') {
-        await pc.skip(s);
-        return;
-      }
-      if (choice != 'pick') return;
-      final dir = await FilePicker.getDirectoryPath(dialogTitle: s.folderLabel);
-      if (dir == null) return;
-      if (PcLibrary.validFolder(s, dir)) {
-        await pc.setFolder(s, dir);
-        return;
-      }
-      problem = s == PcStore.steam ? 'No steamapps folder in $dir.' : "Can't open $dir.";
-    }
-  }
+  Future<void> _askFolder(PcStore s, {bool notFound = false}) => askPcStoreFolder(context, pc, s, notFound: notFound);
 
   Future<void> _launch(PcGame g) async {
     final messenger = ScaffoldMessenger.of(context);
@@ -191,23 +150,6 @@ class _PcGamesTabState extends State<PcGamesTab> {
       CcIconBox(Icons.refresh, pc.scanning ? null : pc.scan, tooltip: 'Rescan stores', size: size, busy: pc.scanning);
 
   /// One block per store: its folder, game count and buttons to change it.
-  Widget _storeBlock(PcStore s) {
-    final st = pc.state(s);
-    final n = pc.games.where((g) => g.store == s).length;
-    final err = pc.errors[s];
-    return SettingBlock(
-      title: s.label,
-      subtitle: switch (st) {
-        PcStoreState.found => err ?? '${pc.folder(s)} · $n game${n == 1 ? '' : 's'}',
-        PcStoreState.missing => 'Folder not set',
-        PcStoreState.skipped => 'Not used',
-      },
-      subtitleColor: err != null ? Cc.error : (st == PcStoreState.missing ? Cc.warn : null),
-      trailing: CcButton(st == PcStoreState.found ? 'Change' : 'Set folder', () => _askFolder(s),
-          height: 32, fontSize: 9.5),
-    );
-  }
-
   Widget _grid(List<PcGame> games, {required bool wide}) {
     if (!pc.scanned) return const SliverToBoxAdapter(child: Loading(height: 200));
     if (games.isEmpty) {
@@ -266,60 +208,26 @@ class _PcGamesTabState extends State<PcGamesTab> {
   // --------------------------------------------------------------- desktop
 
   Widget _desktop(BuildContext context) {
-    final w = MediaQuery.sizeOf(context).width;
-    final side = (w * 0.08).clamp(40.0, 200.0).toDouble();
     final games = _shown();
     final last = _lastPlayedLine();
-    final railW = (w * 0.22).clamp(260.0, 340.0).toDouble();
-    return Stack(children: [
-      Positioned.fill(child: GuideLines(xs: const [0.266], ys: const [198], height: 300)),
-      CustomScrollView(slivers: [
-        SliverPadding(
-          padding: EdgeInsets.fromLTRB(w * 0.266 - 8, 150, side, 0),
-          sliver: SliverToBoxAdapter(
-            child: PageTitle('PC games',
-                code: 'PC-01 ▾',
-                second: '${pc.games.length} installed · Steam · GOG · Epic',
-                size: 50,
-                maxLines: 1),
-          ),
-        ),
-        SliverPadding(
-          padding: EdgeInsets.fromLTRB(side, 40, side, 0),
-          sliver: SliverToBoxAdapter(
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                    Expanded(child: Align(alignment: Alignment.centerLeft, child: _tabs(12))),
-                    const SizedBox(width: 16),
-                    SizedBox(width: 240, child: _search()),
-                    const SizedBox(width: 10),
-                    _sortButton(mobile: false),
-                    const SizedBox(width: 10),
-                    _refresh(),
-                  ]),
-                  if (last != null) ...[const SizedBox(height: 22), last],
-                ]),
-              ),
-              const SizedBox(width: 32),
-              SizedBox(
-                width: railW,
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  const BlockHeader('Stores'),
-                  const SizedBox(height: 12),
-                  for (final s in PcStore.values) ...[_storeBlock(s), const SizedBox(height: 8)],
-                ]),
-              ),
-            ]),
-          ),
-        ),
-        SliverPadding(
-          padding: EdgeInsets.fromLTRB(side, 30, side, 100),
-          sliver: _grid(games, wide: true),
-        ),
+    return DesktopPage(
+      header: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        PageTitle('PC games',
+            code: 'PC-01 ▾', second: '${pc.games.length} installed · Steam · GOG · Epic', size: 50, maxLines: 1),
+        const SizedBox(height: 26),
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Expanded(child: Align(alignment: Alignment.centerLeft, child: _tabs(12))),
+          const SizedBox(width: 16),
+          SizedBox(width: 260, child: _search()),
+          const SizedBox(width: 10),
+          _sortButton(mobile: false),
+          const SizedBox(width: 10),
+          _refresh(),
+        ]),
+        if (last != null) ...[const SizedBox(height: 18), last],
       ]),
-    ]);
+      slivers: [_grid(games, wide: true)],
+    );
   }
 
   // ---------------------------------------------------------------- mobile
@@ -349,16 +257,7 @@ class _PcGamesTabState extends State<PcGamesTab> {
           ),
         ),
         SliverPadding(padding: const EdgeInsets.symmetric(horizontal: 18), sliver: _grid(games, wide: false)),
-        SliverPadding(
-          padding: EdgeInsets.fromLTRB(18, 28, 18, MediaQuery.paddingOf(context).bottom + 24),
-          sliver: SliverToBoxAdapter(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              const BlockHeader('Stores', size: 11.5),
-              const SizedBox(height: 10),
-              for (final s in PcStore.values) ...[_storeBlock(s), const SizedBox(height: 8)],
-            ]),
-          ),
-        ),
+        SliverToBoxAdapter(child: SizedBox(height: MediaQuery.paddingOf(context).bottom + 24)),
       ]),
     ]);
   }

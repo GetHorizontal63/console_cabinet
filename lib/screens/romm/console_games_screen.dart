@@ -305,68 +305,45 @@ class _ConsoleGamesScreenState extends State<ConsoleGamesScreen> {
       );
 
       if (wide) {
-        final w = MediaQuery.sizeOf(context).width;
-        final left = (w * 0.182).clamp(120.0, 360.0).toDouble();
         return PushedFrame(
           active: ShellTab.library,
-          child: Stack(children: [
-            Positioned.fill(child: GuideLines(xs: const [0.165], ys: const [182])),
-            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(
-                child: CustomScrollView(controller: _scroll, slivers: [
-                  SliverPadding(
-                    padding: EdgeInsets.fromLTRB(left - 31, 136, 24, 0),
-                    sliver: SliverToBoxAdapter(
-                      child: PageTitle(console.name,
-                          code: 'Platform ${console.shortName} ▾', second: subtitle, size: 44, maxLines: 1),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Expanded(
+              child: DesktopPage(
+                controller: _scroll,
+                header: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  PageTitle(console.name, code: 'Platform ${console.shortName} ▾', second: subtitle, size: 44, maxLines: 1),
+                  const SizedBox(height: 24),
+                  Wrap(spacing: 10, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                    SizedBox(width: 300, child: search),
+                    _sortButton(mobile: false),
+                    CcButton('Download all missing', platform == null ? null : _downloadAllMissing,
+                        kind: CcButtonKind.accent, height: 38, fontSize: 10),
+                    CcIconBox(Icons.settings_outlined, () => openConsoleSettings(context, console),
+                        tooltip: 'Console settings'),
+                    CcIconBox(Icons.refresh, _refresh, tooltip: 'Refresh library', busy: s.refreshing),
+                    CodeLabel(folderNote),
+                  ]),
+                  for (final n in notes) Padding(padding: const EdgeInsets.only(top: 8), child: n),
+                ]),
+                slivers: [body(16, 170, 181, 10.5)],
+              ),
+            ),
+            // Filter rail: the chosen filter is the large accent block.
+            SizedBox(
+              width: 220,
+              child: Padding(
+                padding: const EdgeInsets.only(top: DesktopPage.top + 170),
+                child: Column(children: [
+                  for (final (i, label) in const ['All', 'Missing', 'On device'].indexed)
+                    _RailBlock(
+                      '${label.toUpperCase()} · ${counts[i == 1 ? 2 : i == 2 ? 1 : 0]}',
+                      selected: _filter == (i == 1 ? 2 : i == 2 ? 1 : 0),
+                      onTap: () => setState(() => _filter = i == 1 ? 2 : i == 2 ? 1 : 0),
                     ),
-                  ),
-                  SliverPadding(
-                    padding: EdgeInsets.fromLTRB(left, 30, 24, 0),
-                    sliver: SliverToBoxAdapter(
-                      child: Wrap(spacing: 10, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                        SizedBox(width: 300, child: search),
-                        _sortButton(mobile: false),
-                        CcButton('Download all missing', platform == null ? null : _downloadAllMissing,
-                            kind: CcButtonKind.accent, height: 38, fontSize: 10),
-                        CcIconBox(Icons.settings_outlined, () => openConsoleSettings(context, console),
-                            tooltip: 'Console settings'),
-                        CcIconBox(Icons.refresh, _refresh, tooltip: 'Refresh library', busy: s.refreshing),
-                      ]),
-                    ),
-                  ),
-                  if (notes.isNotEmpty)
-                    SliverPadding(
-                      padding: EdgeInsets.fromLTRB(left, 14, 24, 0),
-                      sliver: SliverToBoxAdapter(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          for (final n in notes) Padding(padding: const EdgeInsets.only(bottom: 6), child: n),
-                        ]),
-                      ),
-                    ),
-                  SliverPadding(
-                    padding: EdgeInsets.fromLTRB(left, 28, 24, 100),
-                    sliver: body(16, 170, 181, 10.5),
-                  ),
                 ]),
               ),
-              // Filter rail: the chosen filter is the large accent block.
-              SizedBox(
-                width: 220,
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 336),
-                  child: Column(children: [
-                    for (final (i, label) in const ['All', 'Missing', 'On device'].indexed)
-                      _RailBlock(
-                        '${label.toUpperCase()} · ${counts[i == 1 ? 2 : i == 2 ? 1 : 0]}',
-                        selected: _filter == (i == 1 ? 2 : i == 2 ? 1 : 0),
-                        onTap: () => setState(() => _filter = i == 1 ? 2 : i == 2 ? 1 : 0),
-                      ),
-                  ]),
-                ),
-              ),
-            ]),
-            Positioned(right: 74, bottom: 26, child: CodeLabel(folderNote)),
+            ),
           ]),
         );
       }

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../ui/cc_widgets.dart';
 import '../../ui/romm_actions.dart';
 import '../../ui/romm_widgets.dart';
+import '../../ui/shell.dart';
 import '../../ui/theme.dart';
 
 /// Console grid with console-maker tabs and a "Has games" filter.
@@ -88,51 +89,34 @@ class _LibraryTabState extends State<LibraryTab> {
           : null;
 
       if (wide) {
-        final w = MediaQuery.sizeOf(context).width;
-        final side = (w * 0.1).clamp(40.0, 240.0).toDouble();
-        return Stack(children: [
-          Positioned.fill(child: GuideLines(xs: const [0.266], ys: const [198], height: 300)),
-          RefreshIndicator(
-            onRefresh: _refresh,
-            color: Cc.accent,
-            backgroundColor: Cc.ink,
-            child: CustomScrollView(physics: const AlwaysScrollableScrollPhysics(), slivers: [
-              SliverPadding(
-                padding: EdgeInsets.fromLTRB(w * 0.266 - 8, 150, side, 0),
-                sliver: SliverToBoxAdapter(
-                  child: PageTitle('My library', code: 'LIB-01 ▾', size: 50, maxLines: 1),
-                ),
-              ),
-              SliverPadding(
-                padding: EdgeInsets.fromLTRB(w * 0.28, 32, side, 0),
-                sliver: SliverToBoxAdapter(
-                  child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                    Expanded(child: Align(alignment: Alignment.centerLeft, child: tabs)),
-                    const SizedBox(width: 16),
-                    CcButton('Has games', () => setState(() => _hasGamesOnly = !_hasGamesOnly),
-                        height: 36, fontSize: 10, selected: _hasGamesOnly),
-                    const SizedBox(width: 10),
-                    CcIconBox(Icons.refresh, _refresh, tooltip: 'Refresh library', size: 36, busy: s.refreshing),
-                  ]),
-                ),
-              ),
-              if (error != null) SliverPadding(padding: EdgeInsets.only(left: w * 0.28), sliver: SliverToBoxAdapter(child: error)),
-              SliverPadding(
-                padding: EdgeInsets.fromLTRB(side, 48, side, 0),
-                sliver: empty != null ? SliverToBoxAdapter(child: Center(child: empty)) : grid,
-              ),
-              SliverPadding(
-                padding: EdgeInsets.fromLTRB(side, 40, side, 80),
-                sliver: SliverToBoxAdapter(
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: CodeLabel('${enabled.length} consoles · $totalGames games on server'),
-                  ),
-                ),
-              ),
+        return DesktopPage(
+          onRefresh: _refresh,
+          header: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            PageTitle('My library', code: 'LIB-01 ▾', size: 50, maxLines: 1),
+            const SizedBox(height: 26),
+            Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Expanded(child: Align(alignment: Alignment.centerLeft, child: tabs)),
+              const SizedBox(width: 16),
+              CcButton('Has games', () => setState(() => _hasGamesOnly = !_hasGamesOnly),
+                  height: 36, fontSize: 10, selected: _hasGamesOnly),
+              const SizedBox(width: 10),
+              CcIconBox(Icons.refresh, _refresh, tooltip: 'Refresh library', size: 36, busy: s.refreshing),
             ]),
-          ),
-        ]);
+            if (error != null) error,
+          ]),
+          slivers: [
+            empty != null ? SliverToBoxAdapter(child: Center(child: empty)) : grid,
+            SliverPadding(
+              padding: const EdgeInsets.only(top: 40),
+              sliver: SliverToBoxAdapter(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: CodeLabel('${enabled.length} consoles · $totalGames games on server'),
+                ),
+              ),
+            ),
+          ],
+        );
       }
 
       final top = MediaQuery.paddingOf(context).top;

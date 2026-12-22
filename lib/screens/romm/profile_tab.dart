@@ -6,6 +6,7 @@ import '../../services/app_updater.dart';
 import '../../services/catalog_service.dart';
 import '../../services/storage_access.dart';
 import '../../ui/cc_widgets.dart';
+import '../../ui/pc_store_settings.dart';
 import '../../ui/romm_actions.dart';
 import '../../ui/romm_widgets.dart';
 import '../../ui/shell.dart';
@@ -183,6 +184,7 @@ class _ProfileTabState extends State<ProfileTab> {
           onTap: mobile ? _pickInstallRoot : null,
           trailing: go('Change', _pickInstallRoot),
         ),
+      if (HostOs.current == HostOs.windows) const PcStoreSettings(),
       if (HostOs.current == HostOs.windows)
         SettingBlock(
           header: 'Play',
@@ -316,54 +318,57 @@ class _ProfileTabState extends State<ProfileTab> {
         final blocks = _blocks(context, mobile: !wide);
 
         if (wide) {
-          final w = MediaQuery.sizeOf(context).width;
-          final left = (w * 0.16).clamp(40.0, 320.0).toDouble();
-          return Stack(children: [
-            Positioned.fill(child: GuideLines(xs: const [0.9], ys: const [330], height: 600)),
-            Positioned(left: left, top: 0, width: 210, height: 600, child: portrait),
-            ListView(padding: EdgeInsets.fromLTRB(left, 270, left * 0.6, 100), children: [
-              Padding(
-                padding: const EdgeInsets.only(left: 300),
+          return DesktopPage(
+            header: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+              SizedBox.square(
+                dimension: 118,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(border: Border.all(color: Cc.lineFaint)),
+                  child: Center(child: Avatar(name, s.connected ? s.avatarUrl() : null, size: 104)),
+                ),
+              ),
+              const SizedBox(width: 28),
+              Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  CodeLabel('RomM ${s.serverVersion ?? ''} ▾'),
+                  const SizedBox(height: 8),
                   Row(children: [
                     Flexible(
                       child: Text(name.toUpperCase(),
-                          maxLines: 1, overflow: TextOverflow.ellipsis, style: CcType.display(56, spacing: 0.14)),
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: CcType.display(48, spacing: 0.14)),
                     ),
                     const SizedBox(width: 14),
                     const TargetDot(),
                   ]),
-                  const SizedBox(height: 14),
-                  Text(meta, style: CcType.body(12.5)),
-                  if (s.connected) ...[
-                    const SizedBox(height: 28),
-                    Wrap(spacing: 46, runSpacing: 20, children: [for (final (v, l) in stats) StatBlock(v, l)]),
-                  ],
-                  const SizedBox(height: 30),
-                  Row(children: [buttons[0], if (buttons.length > 1) ...[const SizedBox(width: 10), buttons[1]]]),
+                  const SizedBox(height: 8),
+                  Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: CcType.body(12.5)),
                 ]),
               ),
-              const SizedBox(height: 40),
-              LayoutBuilder(builder: (context, box) {
-                final gw = box.maxWidth.clamp(0.0, 1100.0).toDouble();
-                final half = (gw - 40) / 2;
-                return Align(
-                  alignment: Alignment.topLeft,
-                  child: SizedBox(
-                    width: gw,
-                    child: Wrap(spacing: 40, runSpacing: 22, children: [
-                      for (final b in blocks)
-                        SizedBox(
-                          width: b is SettingBlock && (b.header == 'Appearance' || b.header == 'About') ? gw : half,
-                          child: b,
-                        ),
-                    ]),
-                  ),
-                );
-              }),
+              if (s.connected) ...[
+                const SizedBox(width: 24),
+                Wrap(spacing: 36, children: [for (final (v, l) in stats) StatBlock(v, l)]),
+              ],
+              const SizedBox(width: 32),
+              Row(children: [buttons[0], if (buttons.length > 1) ...[const SizedBox(width: 10), buttons[1]]]),
             ]),
-            Positioned(left: w * 0.8, top: 280, child: CodeLabel('RomM ${s.serverVersion ?? ''} ▾')),
-          ]);
+            slivers: [
+              SliverToBoxAdapter(
+                child: LayoutBuilder(builder: (context, box) {
+                  final gw = box.maxWidth;
+                  final cols = gw >= 1500 ? 3 : 2;
+                  const gap = 32.0;
+                  final cell = (gw - gap * (cols - 1)) / cols;
+                  return Wrap(spacing: gap, runSpacing: 22, children: [
+                    for (final b in blocks)
+                      SizedBox(
+                        width: b is SettingBlock && (b.header == 'Appearance' || b.header == 'About') ? gw : cell,
+                        child: b,
+                      ),
+                  ]);
+                }),
+              ),
+            ],
+          );
         }
 
         final top = MediaQuery.paddingOf(context).top;

@@ -73,7 +73,7 @@ class _HomeScreenState extends State<HomeScreen> {
       updater: s.updater,
       child: Builder(builder: (context) {
         final wide = isWide(context);
-        final pages = IndexedStack(index: tab.index, children: [
+        final pages = IndexedStack(index: tab.index, clipBehavior: Clip.none, children: [
           HomeTab(onConnect: _connect),
           LibraryTab(onConnect: _connect),
           PcLibrary.supported ? const PcGamesTab() : const SizedBox.shrink(),
@@ -92,7 +92,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   const Positioned.fill(child: GridBackground()),
                   Positioned.fill(
                     child: DesktopWidth(
-                      child: Stack(children: [
+                      child: Stack(clipBehavior: Clip.none, children: [
                         Positioned.fill(child: pages),
                         Positioned(
                           top: 0,

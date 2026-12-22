@@ -99,8 +99,8 @@ Project home: **https://github.com/GetHorizontal63/console_cabinet**
 | 1 | **Logo** | Goes back to **Home** from anywhere. |
 | 2 | **Search** | Searches every game on your RomM server. |
 | 3 | **Tabs** | **Home**, **Library** (your consoles), **PC games** (Windows), **Downloads** (the number shows active downloads), **Emulators** (setup) and **Profile** (settings). |
-| 4 | **Featured list** | *Must play*, release anniversaries and other picks from your library. Click a dot to switch. |
-| 5 | **Featured game** | **View game** opens its page; **Play** starts it when it's on this device. |
+| 4 | **Featured pick** | *Must play*, release anniversaries and other picks from your library. The game's screenshot fills the hero, with its genres, rating, summary and box art. The dashes at the bottom switch between picks. |
+| 5 | **Actions** | **Play** (on this device) or **Download**, and **View game** for its page. |
 | 6 | **A game on this device** | Marked **On device**. **Click to play.** Right-click (or long press on Android) opens its page. |
 | 7 | **A game downloading** | The line under the title shows progress. Click it to open its page. |
 | 8 | **Content column** | On desktop, pages keep to the middle 70% of the window, up to 1920 px wide, so wide monitors don't stretch them. The background still fills the window. |
@@ -335,6 +335,7 @@ Also here:
 3. **Storage:** the ROMs folder (marked **from ES-DE** when it came from ES-DE) and, on Windows, the emulator install folder.
 
 Also here:
+- **PC game stores** (Windows): where Steam, GOG and Epic live
 - RomM stats
 - RetroAchievements username and sync
 - **Show unidentified games**
@@ -377,7 +378,7 @@ The **PC games** tab lists your installed Steam, GOG and Epic games and starts t
 | GOG | `C:\GOG Games` or `GOG Galaxy\Games`, plus every game Galaxy registered | The game's own executable, from its `goggame-*.info` |
 | Epic | `ProgramData\Epic\EpicGamesLauncher\Data\Manifests` | The Epic launcher's launch link |
 
-If a store isn't in its usual place, the app asks once: choose its folder, or say you don't use it. You can change folders later in the **Stores** list on the same tab. Cover art comes from Steam's local cache, Steam's image server, or GOG's public game database; only the game's store ID is sent.
+If a store isn't in its usual place, the app asks once: choose its folder, or say you don't use it. You can change folders later in **Profile → PC game stores**. Cover art comes from Steam's local cache, Steam's image server, or GOG's public game database; only the game's store ID is sent.
 
 ---
 

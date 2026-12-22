@@ -6,6 +6,7 @@ import '../services/catalog_service.dart';
 import '../ui/cc_widgets.dart';
 import '../ui/romm_actions.dart' show push;
 import '../ui/romm_widgets.dart';
+import '../ui/shell.dart';
 import '../ui/theme.dart';
 import '../widgets/task_row.dart';
 import 'console_screen.dart';
@@ -90,100 +91,94 @@ class _ConsolesPageState extends State<ConsolesPage> {
     final consoles = cat.consoles;
     final available = consoles.where((c) => cat.emulatorsFor(c, os).isNotEmpty);
     final focus = consoles.where((c) => c.id == _focus).firstOrNull ?? available.firstOrNull ?? consoles.firstOrNull;
-    final w = MediaQuery.sizeOf(context).width;
-    final left = (w * 0.104).clamp(32.0, 180.0).toDouble();
     final offline = _offline(mobile: false);
 
-    return Stack(children: [
-      Positioned.fill(child: GuideLines(xs: const [0.165, 0.625], ys: const [250])),
-      Positioned.fill(
-        child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(left, 130, 40, 60),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    return DesktopPage(
+      onRefresh: _refresh,
+      header: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Expanded(
+            flex: 6,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              CodeLabel('EMU-CAT ${cat.updated} ▾'),
+              const SizedBox(height: 12),
+              const PageTitle('Emulators', second: 'Set up your consoles', size: 46),
+            ]),
+          ),
+          const SizedBox(width: 30),
+          Expanded(
+            flex: 4,
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(
-                flex: 6,
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  CodeLabel('EMU-CAT ${cat.updated} ▾'),
-                  const SizedBox(height: 12),
-                  const PageTitle('Emulators', second: 'Set up your consoles', size: 46),
-                ]),
-              ),
-              const SizedBox(width: 30),
-              Expanded(
-                flex: 4,
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 40),
-                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Expanded(
-                      child: Text(
-                        "Select the consoles you own, then set them all up at once. Emulators come from their "
-                        "developers' official releases; firmware only where the console maker publishes it.",
-                        style: CcType.body(12, color: Cc.dim),
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    CcIconBox(Icons.refresh, _refreshing ? null : _refresh, tooltip: 'Refresh catalog', busy: _refreshing),
-                  ]),
+                child: Text(
+                  "Select the consoles you own, then set them all up at once. Emulators come from their "
+                  "developers' official releases; firmware only where the console maker publishes it.",
+                  style: CcType.body(12, color: Cc.dim),
                 ),
               ),
+              const SizedBox(width: 14),
+              CcIconBox(Icons.refresh, _refreshing ? null : _refresh, tooltip: 'Refresh catalog', busy: _refreshing),
             ]),
-            if (offline != null) ...[const SizedBox(height: 14), offline],
-            const SizedBox(height: 40),
-            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(
-                flex: 6,
-                child: LayoutBuilder(builder: (context, box) {
-                  final cols = box.maxWidth >= 560 ? 3 : 2;
-                  final cw = (box.maxWidth - 14 * (cols - 1)) / cols;
-                  return Wrap(spacing: 14, runSpacing: 14, children: [
-                    for (final c in consoles)
-                      SizedBox(
-                        width: cw,
-                        height: 104,
-                        child: _SelectCard(
-                          console: c,
-                          emulators: cat.emulatorsFor(c, os),
-                          selected: _selected.contains(c.id),
-                          focused: c.id == focus?.id,
-                          onFocus: () => setState(() => _focus = c.id),
-                          onOpen: () => _open(c),
-                          onToggle: () => _toggle(c),
-                        ),
+          ),
+        ]),
+        if (offline != null) ...[const SizedBox(height: 14), offline],
+        const SizedBox(height: 22),
+        // Always in reach while the list scrolls.
+        Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 24, runSpacing: 12, children: [
+          CcButton(
+            _selected.isEmpty ? 'Select consoles to set up' : _setupLabel,
+            _selected.isEmpty ? null : _openSetup,
+            kind: CcButtonKind.accent,
+            trailingIcon: Icons.keyboard_double_arrow_right,
+            height: 46,
+          ),
+          if (_selected.isNotEmpty) CcButton('Clear', () => setState(_selected.clear), height: 46),
+          CodeLabel(_codeLine.toUpperCase()),
+        ]),
+      ]),
+      slivers: [
+        SliverToBoxAdapter(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(
+              flex: 6,
+              child: LayoutBuilder(builder: (context, box) {
+                final cols = box.maxWidth >= 1100 ? 4 : box.maxWidth >= 560 ? 3 : 2;
+                final cw = (box.maxWidth - 14 * (cols - 1)) / cols;
+                return Wrap(spacing: 14, runSpacing: 14, children: [
+                  for (final c in consoles)
+                    SizedBox(
+                      width: cw,
+                      height: 104,
+                      child: _SelectCard(
+                        console: c,
+                        emulators: cat.emulatorsFor(c, os),
+                        selected: _selected.contains(c.id),
+                        focused: c.id == focus?.id,
+                        onFocus: () => setState(() => _focus = c.id),
+                        onOpen: () => _open(c),
+                        onToggle: () => _toggle(c),
                       ),
-                  ]);
-                }),
-              ),
-              const SizedBox(width: 40),
-              Expanded(
-                flex: 4,
-                child: focus == null
-                    ? const SizedBox.shrink()
-                    : _FocusPanel(
-                        console: focus,
-                        services: s,
-                        task: _task,
-                        refresh: _redraw,
-                        onFiles: () => _open(focus),
-                      ),
-              ),
-            ]),
-            const SizedBox(height: 36),
-            Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 24, runSpacing: 12, children: [
-              CcButton(
-                _selected.isEmpty ? 'Select consoles to set up' : _setupLabel,
-                _selected.isEmpty ? null : _openSetup,
-                kind: CcButtonKind.accent,
-                trailingIcon: Icons.keyboard_double_arrow_right,
-                height: 46,
-              ),
-              if (_selected.isNotEmpty) CcButton('Clear', () => setState(_selected.clear), height: 46),
-              CodeLabel(_codeLine.toUpperCase()),
-            ]),
+                    ),
+                ]);
+              }),
+            ),
+            const SizedBox(width: 40),
+            Expanded(
+              flex: 4,
+              child: focus == null
+                  ? const SizedBox.shrink()
+                  : _FocusPanel(
+                      console: focus,
+                      services: s,
+                      task: _task,
+                      refresh: _redraw,
+                      onFiles: () => _open(focus),
+                    ),
+            ),
           ]),
         ),
-      ),
-    ]);
+      ],
+    );
   }
 
   // ------------------------------------------------------------------- mobile

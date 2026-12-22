@@ -13,6 +13,7 @@ import '../romm/romm_session.dart';
 import 'cc_widgets.dart';
 import 'pad_navigator.dart';
 import 'romm_actions.dart';
+import 'svg_css.dart';
 import 'theme.dart';
 
 /// Gives every widget below it access to the app's services.
@@ -137,7 +138,9 @@ class _RommImageState extends State<RommImage> {
       final f = _file ?? await context.romm.imageFile(url);
       String? svg;
       if (_isSvg) {
-        svg = await f.readAsString();
+        // RomM's platform art colours its shapes with CSS classes, which
+        // flutter_svg ignores (everything would paint black): inline them.
+        svg = inlineSvgCss(await f.readAsString());
         // Validate before painting so a broken SVG falls back like a broken bitmap.
         await vg.loadPicture(SvgStringLoader(svg), null);
       }

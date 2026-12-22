@@ -239,6 +239,22 @@ class RommStore {
     return _saveInstalled();
   }
 
+  static const _kHistory = 'download_history';
+
+  /// The Downloads list as it was last saved: kept until the user clears it.
+  List<Map<String, dynamic>> get downloadHistory {
+    try {
+      final raw = _prefs.getString(_kHistory);
+      if (raw == null) return const [];
+      return (jsonDecode(raw) as List).whereType<Map>().map((m) => m.cast<String, dynamic>()).toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> saveDownloadHistory(List<Map<String, dynamic>> jobs) =>
+      jobs.isEmpty ? _prefs.remove(_kHistory) : _prefs.setString(_kHistory, jsonEncode(jobs));
+
   /// True when files for [rom] appear in the folder listing (by record, else by file name).
   bool isInstalled(Rom rom, Set<String> names) {
     final e = installedFor(rom.id);

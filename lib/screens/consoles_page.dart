@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app_services.dart';
 import '../models/catalog.dart';
 import '../services/catalog_service.dart';
+import '../ui/add_emulator_dialog.dart';
 import '../ui/cc_widgets.dart';
 import '../ui/pad_navigator.dart';
 import '../ui/romm_actions.dart' show push;
@@ -61,6 +62,26 @@ class _ConsolesPageState extends State<ConsolesPage> {
     _redraw();
   }
 
+  Future<void> _addEmulator(Console c) async {
+    final u = await showAddEmulator(context, s, console: c);
+    if (u != null) await s.saveUserEmulator(u);
+    _redraw();
+  }
+
+  /// Consoles in the order chosen on this page (A–Z or launch year).
+  List<Console> get _sorted => sortConsoles(s.catalog.consoles, s.settings.consoleSort);
+
+  Widget _sortTabs({required double size}) => UnderlineTabs<ConsoleSort>(
+        size: size,
+        scroll: false,
+        items: [for (final v in ConsoleSort.values) TabItem(v, v.label)],
+        selected: s.settings.consoleSort,
+        onSelected: (v) async {
+          await s.settings.setConsoleSort(v);
+          _redraw();
+        },
+      );
+
   String get _setupLabel => 'Set up ${_selected.length} console${_selected.length == 1 ? '' : 's'}';
 
   String get _codeLine {
@@ -89,7 +110,7 @@ class _ConsolesPageState extends State<ConsolesPage> {
   Widget _desktop(BuildContext context) {
     final os = HostOs.current;
     final cat = s.catalog;
-    final consoles = cat.consoles;
+    final consoles = _sorted;
     final available = consoles.where((c) => cat.emulatorsFor(c, os).isNotEmpty);
     final focus = consoles.where((c) => c.id == _focus).firstOrNull ?? available.firstOrNull ?? consoles.firstOrNull;
     final offline = _offline(mobile: false);
@@ -134,6 +155,7 @@ class _ConsolesPageState extends State<ConsolesPage> {
             height: 46,
           ),
           if (_selected.isNotEmpty) CcButton('Clear', () => setState(_selected.clear), height: 46),
+          _sortTabs(size: 11),
           CodeLabel(_codeLine.toUpperCase()),
         ]),
       ]),
@@ -174,6 +196,7 @@ class _ConsolesPageState extends State<ConsolesPage> {
                       task: _task,
                       refresh: _redraw,
                       onFiles: () => _open(focus),
+                      onAdd: () => _addEmulator(focus),
                     ),
             ),
           ]),
@@ -187,10 +210,7 @@ class _ConsolesPageState extends State<ConsolesPage> {
   Widget _mobile(BuildContext context) {
     final os = HostOs.current;
     final cat = s.catalog;
-    final byMaker = <String, List<Console>>{};
-    for (final c in cat.consoles) {
-      byMaker.putIfAbsent(c.maker, () => []).add(c);
-    }
+    final consoles = _sorted;
     final top = MediaQuery.paddingOf(context).top;
     final bottom = MediaQuery.paddingOf(context).bottom;
     final offline = _offline(mobile: true);
@@ -224,22 +244,20 @@ class _ConsolesPageState extends State<ConsolesPage> {
                 const SizedBox(height: 10),
                 Padding(padding: const EdgeInsets.only(left: 26), child: offline),
               ],
-              for (final entry in byMaker.entries) ...[
-                const SizedBox(height: 24),
-                BlockHeader(entry.key, size: 11.5),
-                const SizedBox(height: 10),
-                for (final c in entry.value)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: _SelectRow(
-                      console: c,
-                      emulators: cat.emulatorsFor(c, os),
-                      selected: _selected.contains(c.id),
-                      onOpen: () => _open(c),
-                      onToggle: () => _toggle(c),
-                    ),
+              const SizedBox(height: 18),
+              Padding(padding: const EdgeInsets.only(left: 26), child: _sortTabs(size: 10.5)),
+              const SizedBox(height: 14),
+              for (final c in consoles)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: _SelectRow(
+                    console: c,
+                    emulators: cat.emulatorsFor(c, os),
+                    selected: _selected.contains(c.id),
+                    onOpen: () => _open(c),
+                    onToggle: () => _toggle(c),
                   ),
-              ],
+                ),
               const SizedBox(height: 10),
               CodeLabel(_codeLine.toUpperCase()),
             ],
@@ -258,8 +276,9 @@ class _ConsolesPageState extends State<ConsolesPage> {
   }
 }
 
-String _emuLine(List<Emulator> emus) =>
-    emus.isEmpty ? 'Not available on ${HostOs.current.label}' : emus.map((e) => e.name).join(' · ');
+String _emuLine(List<Emulator> emus) => emus.isEmpty
+    ? 'No built-in ${HostOs.current.label} emulator yet · add your own'
+    : emus.map((e) => e.name).join(' · ');
 
 /// Desktop select card: maker, short name, emulators and a check box. The
 /// focused card is filled with the accent; selected cards get a wash and border.
@@ -292,14 +311,11 @@ class _SelectCardState extends State<_SelectCard> {
   @override
   Widget build(BuildContext context) {
     final c = widget.console;
-    final available = widget.emulators.isNotEmpty;
     final hot = widget.focused;
     final sel = widget.selected;
     final kc = hot ? Cc.onAccent : Cc.dim;
     final fg = hot ? Cc.onAccent : Cc.fg;
-    return Opacity(
-      opacity: available ? 1 : 0.4,
-      child: MouseRegion(
+    return MouseRegion(
         cursor: SystemMouseCursors.click,
         onEnter: (_) => setState(() => _hover = true),
         onExit: (_) => setState(() => _hover = false),
@@ -311,7 +327,7 @@ class _SelectCardState extends State<_SelectCard> {
               return null;
             }),
             PadSecondaryIntent: CallbackAction<PadSecondaryIntent>(onInvoke: (_) {
-              if (available) widget.onToggle();
+              widget.onToggle();
               return null;
             }),
           },
@@ -330,12 +346,13 @@ class _SelectCardState extends State<_SelectCard> {
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Padding(
                   padding: const EdgeInsets.only(right: 26),
-                  child: TrackedText(c.maker.toUpperCase(),
+                  child: TrackedText([c.maker, if (c.year != null) '${c.year}'].join(' · ').toUpperCase(),
                       maxLines: 1, overflow: TextOverflow.ellipsis, style: CcType.kicker(7.5, color: kc)),
                 ),
                 const SizedBox(height: 6),
                 TrackedText(c.shortName.toUpperCase(),
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: CcType.display(17, color: fg)),
+
                 const SizedBox(height: 6),
                 Text(_emuLine(widget.emulators),
                     maxLines: 2,
@@ -349,7 +366,7 @@ class _SelectCardState extends State<_SelectCard> {
                   checked: sel,
                   label: 'Select ${c.shortName}',
                   child: GestureDetector(
-                    onTap: available ? widget.onToggle : null,
+                    onTap: widget.onToggle,
                     child: CcCheck(sel, onAccent: hot),
                   ),
                 ),
@@ -358,7 +375,6 @@ class _SelectCardState extends State<_SelectCard> {
           ),
         ),
         ),
-      ),
     );
   }
 }
@@ -382,15 +398,12 @@ class _SelectRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final available = emulators.isNotEmpty;
-    return Opacity(
-      opacity: available ? 1 : 0.4,
-      child: Material(
+    return Material(
         color: selected ? Cc.accent.withValues(alpha: 0.16) : Cc.panel,
         shape: Border.all(color: selected ? Cc.accent : Cc.line),
         child: InkWell(
           onTap: onOpen,
-          onLongPress: available ? onToggle : null,
+          onLongPress: onToggle,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 58),
             child: Padding(
@@ -399,6 +412,9 @@ class _SelectRow extends StatelessWidget {
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     TrackedText(console.shortName.toUpperCase(), style: CcType.display(14)),
+                    const SizedBox(height: 2),
+                    Text([console.name, console.maker, if (console.year != null) '${console.year}'].join(' · '),
+                        style: CcType.body(9.5, color: Cc.mute)),
                     const SizedBox(height: 3),
                     Text(_emuLine(emulators), style: CcType.body(10.5, color: Cc.dim).copyWith(height: 1.3)),
                   ]),
@@ -407,7 +423,7 @@ class _SelectRow extends StatelessWidget {
                   checked: selected,
                   label: 'Select ${console.shortName}',
                   child: InkResponse(
-                    onTap: available ? onToggle : null,
+                    onTap: onToggle,
                     radius: 22,
                     child: Padding(padding: const EdgeInsets.all(8), child: CcCheck(selected, size: 22)),
                   ),
@@ -416,7 +432,6 @@ class _SelectRow extends StatelessWidget {
             ),
           ),
         ),
-      ),
     );
   }
 }
@@ -430,6 +445,7 @@ class _FocusPanel extends StatelessWidget {
     required this.task,
     required this.refresh,
     required this.onFiles,
+    required this.onAdd,
   });
 
   final Console console;
@@ -437,6 +453,7 @@ class _FocusPanel extends StatelessWidget {
   final TaskState Function(String id) task;
   final VoidCallback refresh;
   final VoidCallback onFiles;
+  final VoidCallback onAdd;
 
   @override
   Widget build(BuildContext context) {
@@ -446,14 +463,19 @@ class _FocusPanel extends StatelessWidget {
     final emu = emus.firstOrNull;
     final firmware = cat.firmwareFor(console);
     final files = cat.userFilesFor(console);
-    final rec = emu == null ? null : services.settings.installed[emu.id];
-    final t = emu == null ? null : task('emu:${emu.id}');
-    final exe = rec?.exePath;
+    final userEmu = emu == null ? null : cat.userEmulator(emu.id);
+    final rec = emu == null || userEmu != null ? null : services.settings.installed[emu.id];
+    final t = emu == null || userEmu != null ? null : task('emu:${emu.id}');
+    final exe = userEmu?.exe ?? rec?.exePath;
 
     final tl = emu == null ? 'No ${os.label} emulator' : 'Emulator · ${emu.name}';
     final tr = firmware.isEmpty ? 'Firmware · not needed' : 'Firmware · from ${firmware.first.vendor}';
     final bl = files.isEmpty ? 'Your files · none' : 'BIOS / keys · you provide';
-    final br = rec == null ? 'Not installed' : 'Installed · ${rec.version.isEmpty ? 'yes' : 'v${rec.version}'}';
+    final br = userEmu != null
+        ? 'Added by you'
+        : rec == null
+            ? 'Not installed'
+            : 'Installed · ${rec.version.isEmpty ? 'yes' : 'v${rec.version}'}';
 
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Wrap(crossAxisAlignment: WrapCrossAlignment.end, spacing: 12, children: [
@@ -477,7 +499,8 @@ class _FocusPanel extends StatelessWidget {
             Positioned(
               right: 8,
               top: 252,
-              child: TrackedText(br.toUpperCase(), style: CcType.label(9.5, color: rec == null ? Cc.mute : Cc.accent)),
+              child: TrackedText(br.toUpperCase(),
+                  style: CcType.label(9.5, color: rec == null && userEmu == null ? Cc.mute : Cc.accent)),
             ),
           ]),
         ),
@@ -495,6 +518,7 @@ class _FocusPanel extends StatelessWidget {
           ),
         if (exe != null) CcButton('Launch', () => services.installer.launch(exe), height: 38),
         CcButton('Files & firmware', onFiles, height: 38),
+        CcButton('Add emulator', onAdd, icon: Icons.add, height: 38),
       ]),
       if (t != null) TaskStatus(task: t, services: services, refresh: refresh),
     ]);

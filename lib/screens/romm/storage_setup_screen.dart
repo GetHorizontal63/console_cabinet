@@ -1,6 +1,7 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
+import '../../models/catalog.dart';
 import '../../services/esde.dart';
 import '../../services/storage_access.dart';
 import '../../ui/cc_widgets.dart';
@@ -71,7 +72,7 @@ class _StorageSetupScreenState extends State<StorageSetupScreen> {
       final layout = <Widget>[
         SectionRule('Folder layout', size: wide ? 13 : 11),
         const SizedBox(height: 10),
-        for (final c in s.consoles)
+        for (final c in sortConsoles(s.consoles, context.services.settings.consoleSort))
           Container(
             padding: const EdgeInsets.symmetric(vertical: 9),
             decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Cc.lineFaint))),

@@ -34,7 +34,7 @@ class DownloadsTab extends StatelessWidget {
 
       final buttons = [
         CcButton('Cancel all', active.isEmpty ? null : q.cancelAll, height: wide ? 36 : 44, fontSize: wide ? 10 : 9.5, expand: !wide),
-        CcButton('Clear finished', finished.isEmpty ? null : q.clearFinished,
+        CcButton('Clear history', finished.isEmpty ? null : q.clearFinished,
             height: wide ? 36 : 44, fontSize: wide ? 10 : 9.5, expand: !wide),
       ];
       final list = jobs.isEmpty
@@ -46,7 +46,12 @@ class DownloadsTab extends StatelessWidget {
               for (final j in jobs)
                 Padding(
                   padding: EdgeInsets.only(bottom: wide ? 10 : 8),
-                  child: _JobRow(j, mobile: !wide, onCancel: j.active ? () => q.cancel(j.rom.id) : null),
+                  child: _JobRow(
+                    j,
+                    mobile: !wide,
+                    onCancel: j.active ? () => q.cancel(j.rom.id) : null,
+                    onRetry: j.state == JobState.failed || j.state == JobState.cancelled ? () => q.retry(j) : null,
+                  ),
                 ),
             ]);
 
@@ -139,21 +144,37 @@ class DownloadsTab extends StatelessWidget {
 }
 
 class _JobRow extends StatelessWidget {
-  const _JobRow(this.j, {required this.mobile, this.onCancel});
+  const _JobRow(this.j, {required this.mobile, this.onCancel, this.onRetry});
   final RomJob j;
   final bool mobile;
   final VoidCallback? onCancel;
+  final VoidCallback? onRetry;
+
+  /// "Today 14:05", "Yesterday 09:12" or "12 Dec 2026".
+  static String _when(DateTime? t) {
+    if (t == null) return '';
+    final now = DateTime.now();
+    final day = DateTime(t.year, t.month, t.day);
+    final today = DateTime(now.year, now.month, now.day);
+    String two(int n) => n.toString().padLeft(2, '0');
+    final clock = '${two(t.hour)}:${two(t.minute)}';
+    if (day == today) return 'Today $clock';
+    if (day == today.subtract(const Duration(days: 1))) return 'Yesterday $clock';
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return '${t.day} ${months[t.month - 1]} ${t.year}';
+  }
 
   @override
   Widget build(BuildContext context) {
     final console = context.romm.consoleById(j.consoleId);
     final short = console?.shortName ?? '';
+    final when = _when(j.finishedAt);
     final status = switch (j.state) {
       JobState.running => j.total > 0 ? '${j.phase} · ${formatBytes(j.done)} of ${formatBytes(j.total)}' : j.phase,
       JobState.queued => 'Waiting · $short',
-      JobState.done => 'Done · $short',
-      JobState.failed => 'Failed · ${j.error ?? 'unknown error'}',
-      JobState.cancelled => 'Cancelled',
+      JobState.done => ['Done', short, if (j.total > 0) formatBytes(j.total), when].where((x) => x.isNotEmpty).join(' · '),
+      JobState.failed => ['Failed', if (when.isNotEmpty) when, j.error ?? 'unknown error'].join(' · '),
+      JobState.cancelled => [j.phase, if (when.isNotEmpty) when].join(' · '),
     };
     final statusColor = switch (j.state) {
       JobState.failed => Cc.error,
@@ -194,6 +215,10 @@ class _JobRow extends StatelessWidget {
             ],
           ]),
         ),
+        if (onRetry != null) ...[
+          const SizedBox(width: 12),
+          CcIconBox(Icons.refresh, onRetry, tooltip: 'Download again', size: mobile ? 44 : 34),
+        ],
         if (onCancel != null) ...[
           const SizedBox(width: 12),
           CcIconBox(Icons.close, onCancel, tooltip: 'Cancel', size: mobile ? 44 : 34),

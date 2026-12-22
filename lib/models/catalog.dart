@@ -1,5 +1,9 @@
 import 'dart:io' show Platform;
 
+import 'user_emulator.dart';
+
+export 'user_emulator.dart';
+
 /// The two operating systems Console Cabinet supports.
 enum HostOs {
   android,
@@ -64,6 +68,7 @@ class Emulator {
         homepage = j['homepage'] as String?,
         notes = j['notes'] as String?,
         experimental = j['experimental'] == true,
+        user = j['user'] == true,
         builds = {
           for (final os in HostOs.values)
             if (j[os.name] is Map) os: PlatformBuild(_map(j[os.name])),
@@ -75,6 +80,10 @@ class Emulator {
   final String? homepage;
   final String? notes;
   final bool experimental;
+
+  /// Added by the user in the app (any program or Android app they point
+  /// at), not from the catalog: nothing to download or update.
+  final bool user;
   final Map<HostOs, PlatformBuild> builds;
 
   PlatformBuild? buildFor(HostOs os) => builds[os];
@@ -168,7 +177,9 @@ class Console {
         firmwareIds = _strings(j['firmware']),
         userFileIds = _strings(j['user_files']),
         romm = j['romm'] is Map ? RommMapping(_map(j['romm'])) : null,
-        core = j['core'] as String?;
+        core = j['core'] as String?,
+        year = (j['year'] as num?)?.toInt(),
+        dualScreen = j['dual_screen'] == true;
 
   final String id;
   final String name;
@@ -183,10 +194,46 @@ class Console {
 
   /// The libretro core RetroArch uses for this console (snes9x, mgba ...).
   final String? core;
+
+  /// The year the console first launched anywhere.
+  final int? year;
+
+  /// The console had two screens (DS, 3DS, Wii U GamePad): on a two-screen
+  /// device the emulator gets the second screen while one of its games runs.
+  final bool dualScreen;
+}
+
+/// How console lists are ordered: by name (A to Z) or by launch year.
+enum ConsoleSort {
+  name('A–Z'),
+  year('Launch year');
+
+  const ConsoleSort(this.label);
+  final String label;
+
+  static ConsoleSort byName(String? v) => values.where((s) => s.name == v).firstOrNull ?? name;
+}
+
+/// [consoles] in [sort] order. Names compare case-insensitively; consoles
+/// with the same year (or no year) fall back to their names.
+List<Console> sortConsoles(Iterable<Console> consoles, ConsoleSort sort) {
+  int byName(Console a, Console b) => a.name.toLowerCase().compareTo(b.name.toLowerCase());
+  final list = consoles.toList();
+  list.sort(switch (sort) {
+    ConsoleSort.name => byName,
+    ConsoleSort.year => (a, b) {
+        final y = (a.year ?? 9999).compareTo(b.year ?? 9999);
+        return y != 0 ? y : byName(a, b);
+      },
+  });
+  return list;
 }
 
 /// How to start a game in one emulator on one OS (catalog "launch" section,
-/// from ES-DE's launch rules). Placeholders: {rom}, {rom_uri}, {core}, {pkg}.
+/// from ES-DE's launch rules). Placeholders: {rom} the file path (ES-DE's
+/// %ROM%), {rom_saf} a storage document link (%ROMSAF%), {rom_uri} a link
+/// from the app's own file provider (%ROMPROVIDER%), {rom_contents} the text
+/// inside the game file (%INJECT%), {core}, {pkg}.
 class LaunchSpec {
   LaunchSpec(Map<String, dynamic> j)
       : args = _strings(j['args']),
@@ -194,11 +241,14 @@ class LaunchSpec {
         windowed = _strings(j['windowed']),
         coreDir = j['core_dir'] as String?,
         components = _strings(j['components']),
+        packages = _strings(j['packages']),
         action = j['action'] as String?,
         category = j['category'] as String?,
         data = j['data'] as String?,
         extras = _map(j['extras']).map((k, v) => MapEntry(k, '$v')),
         boolExtras = _map(j['bool_extras']).map((k, v) => MapEntry(k, v == true)),
+        arrayExtras = _map(j['array_extras']).map((k, v) => MapEntry(k, _strings(v))),
+        intExtras = _map(j['int_extras']).map((k, v) => MapEntry(k, '$v')),
         clearTask = j['clear_task'] == true;
 
   // Windows
@@ -210,21 +260,36 @@ class LaunchSpec {
   final String? coreDir;
 
   // Android
+
+  /// Activities to try, "package/activity", first installed wins.
   final List<String> components;
+
+  /// Apps to hand the game to without naming an activity (user-added
+  /// emulators): Android picks the app's activity for the action and data.
+  final List<String> packages;
   final String? action;
   final String? category;
   final String? data;
   final Map<String, String> extras;
   final Map<String, bool> boolExtras;
+
+  /// String-array extras (ES-DE's %EXTRAARRAY_...%).
+  final Map<String, List<String>> arrayExtras;
+
+  /// Integer extras (ES-DE's %EXTRAINTEGER_...%); placeholders are filled first.
+  final Map<String, String> intExtras;
   final bool clearTask;
 
   Map<String, Object?> toAndroid() => {
         'components': components,
+        'packages': packages,
         'action': action,
         'category': category,
         'data': data,
         'extras': extras,
         'boolExtras': boolExtras,
+        'arrayExtras': arrayExtras,
+        'intExtras': intExtras,
         'clearTask': clearTask,
       };
 }
@@ -266,13 +331,34 @@ class Catalog {
   /// Launch recipes by emulator id, then OS.
   final Map<String, Map<HostOs, LaunchSpec>> launch;
 
-  LaunchSpec? launchFor(String emulatorId, HostOs os) => launch[emulatorId]?[os];
+  /// Emulators and apps the user added in the app, on this device. Set by
+  /// AppServices after every catalog load and whenever the user changes them.
+  List<UserEmulator> userEmulators = const [];
 
-  /// Emulators for [console] that have a build for [os], in catalog order.
-  List<Emulator> emulatorsFor(Console console, HostOs os) => [
+  UserEmulator? userEmulator(String id) => userEmulators.where((u) => u.id == id).firstOrNull;
+
+  LaunchSpec? launchFor(String emulatorId, HostOs os) =>
+      launch[emulatorId]?[os] ?? (userEmulator(emulatorId)?.os == os ? userEmulator(emulatorId)!.launchSpec : null);
+
+  /// Any emulator by id: the catalog's, else one the user added.
+  Emulator? emulatorById(String id) => emulators[id] ?? userEmulator(id)?.toEmulator();
+
+  /// Catalog emulators for [console] that have a build for [os], in catalog order.
+  List<Emulator> catalogEmulatorsFor(Console console, HostOs os) => [
         for (final id in console.emulatorIds)
           if (emulators[id]?.buildFor(os) != null) emulators[id]!,
       ];
+
+  /// Emulators the user added for [console] on [os].
+  List<Emulator> userEmulatorsFor(Console console, HostOs os) => [
+        for (final u in userEmulators)
+          if (u.os == os && u.consoleIds.contains(console.id)) u.toEmulator(),
+      ];
+
+  /// Every emulator that can play [console] on [os]: the catalog's first,
+  /// then the ones the user added.
+  List<Emulator> emulatorsFor(Console console, HostOs os) =>
+      [...catalogEmulatorsFor(console, os), ...userEmulatorsFor(console, os)];
 
   List<Firmware> firmwareFor(Console console) =>
       [for (final id in console.firmwareIds) if (firmware[id] != null) firmware[id]!];

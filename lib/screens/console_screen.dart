@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app_services.dart';
 import '../models/catalog.dart';
+import '../ui/add_emulator_dialog.dart';
 import '../ui/cc_widgets.dart';
 import '../ui/romm_widgets.dart';
 import '../ui/shell.dart';
@@ -29,12 +30,19 @@ class _ConsoleScreenState extends State<ConsoleScreen> {
     if (mounted) setState(() {});
   }
 
+  Future<void> _edit([UserEmulator? u]) async {
+    final saved = await showAddEmulator(context, s, console: widget.console, editing: u);
+    if (saved != null) await s.saveUserEmulator(saved);
+    _refresh();
+  }
+
   @override
   Widget build(BuildContext context) {
     final os = HostOs.current;
     final cat = s.catalog;
     final c = widget.console;
-    final emus = cat.emulatorsFor(c, os);
+    final emus = cat.catalogEmulatorsFor(c, os);
+    final mine = [for (final u in cat.userEmulators) if (u.os == os && u.consoleIds.contains(c.id)) u];
     final missing = c.emulatorIds
         .map((id) => cat.emulators[id])
         .whereType<Emulator>()
@@ -49,8 +57,14 @@ class _ConsoleScreenState extends State<ConsoleScreen> {
     final emuBlock = <Widget>[
       SectionRule('Emulators', size: wide ? 13 : 11),
       SizedBox(height: gap),
-      if (emus.isEmpty)
-        Text('No ${os.label} emulator for ${c.name} yet.', style: CcType.body(12, color: Cc.dim)),
+      if (emus.isEmpty && mine.isEmpty)
+        Padding(
+          padding: EdgeInsets.only(bottom: gap),
+          child: Text(
+              'No built-in ${os.label} emulator for ${c.name} yet. When one comes along, add it here and '
+              'games will start in it.',
+              style: CcType.body(12, color: Cc.dim)),
+        ),
       for (final e in emus)
         Padding(
           padding: EdgeInsets.only(bottom: gap),
@@ -63,6 +77,17 @@ class _ConsoleScreenState extends State<ConsoleScreen> {
             refresh: _refresh,
           ),
         ),
+      for (final u in mine)
+        Padding(
+          padding: EdgeInsets.only(bottom: gap),
+          child: _UserEmulatorCard(u, services: s, onEdit: () => _edit(u)),
+        ),
+      Padding(
+        padding: EdgeInsets.only(bottom: gap),
+        child: Row(children: [
+          CcButton('Add emulator', () => _edit(), icon: Icons.add, height: 36, fontSize: 10),
+        ]),
+      ),
       if (missing.isNotEmpty)
         Text('${os == HostOs.android ? 'Windows' : 'Android'} only: ${missing.map((e) => e.name).join(', ')}',
             style: CcType.body(11, color: Cc.mute)),
@@ -128,7 +153,8 @@ class _ConsoleScreenState extends State<ConsoleScreen> {
       ],
     ];
 
-    final second = emus.isEmpty ? 'No ${os.label} emulator' : emus.map((e) => e.name).join(' · ');
+    final names = [...emus.map((e) => e.name), ...mine.map((u) => u.name)];
+    final second = names.isEmpty ? 'No ${os.label} emulator yet' : names.join(' · ');
 
     if (wide) {
       final w = MediaQuery.sizeOf(context).width;
@@ -241,6 +267,41 @@ class _EmulatorCard extends StatelessWidget {
           if (exe != null) CcButton('Launch', () => services.installer.launch(exe), icon: Icons.play_arrow, height: 36, fontSize: 10),
         ]),
         TaskStatus(task: task, services: services, refresh: refresh),
+      ]),
+    );
+  }
+}
+
+/// An emulator the user added for this console: where it is, and edit.
+class _UserEmulatorCard extends StatelessWidget {
+  const _UserEmulatorCard(this.u, {required this.services, required this.onEdit});
+  final UserEmulator u;
+  final AppServices services;
+  final VoidCallback onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final where = u.os == HostOs.windows ? (u.exe ?? '') : (u.package ?? '');
+    final exe = u.exe;
+    return Plate(
+      edge: true,
+      padding: const EdgeInsets.all(16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          TrackedText(u.name.toUpperCase(), style: CcType.display(17)),
+          const CcTag('Added by you', muted: true),
+        ]),
+        const SizedBox(height: 4),
+        Text(where, style: CcType.body(10.5, color: Cc.mute)),
+        if (u.os == HostOs.android) ...[
+          const SizedBox(height: 2),
+          Text(u.handoff.label, style: CcType.body(10.5, color: Cc.dim)),
+        ],
+        const SizedBox(height: 12),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          CcButton('Edit', onEdit, icon: Icons.edit_outlined, height: 36, fontSize: 10),
+          if (exe != null) CcButton('Launch', () => services.installer.launch(exe), icon: Icons.play_arrow, height: 36, fontSize: 10),
+        ]),
       ]),
     );
   }

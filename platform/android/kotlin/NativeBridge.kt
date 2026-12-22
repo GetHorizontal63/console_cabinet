@@ -72,15 +72,48 @@ object NativeBridge {
                         result.error("args", "spec and rom are required", null)
                         return@setMethodCallHandler
                     }
-                    try {
-                        result.success(GameLauncher.launch(app, spec, rom, call.argument<String>("core")))
-                    } catch (e: android.content.ActivityNotFoundException) {
-                        result.error("notInstalled", e.message ?: "Emulator not installed", null)
-                    } catch (e: Exception) {
-                        result.error("launch", e.message ?: e.javaClass.simpleName, null)
+                    val start = {
+                        try {
+                            result.success(GameLauncher.launch(app, spec, rom, call.argument<String>("core")))
+                        } catch (e: android.content.ActivityNotFoundException) {
+                            result.error("notInstalled", e.message ?: "Emulator not installed", null)
+                        } catch (e: Exception) {
+                            result.error("launch", e.message ?: e.javaClass.simpleName, null)
+                        }
+                    }
+                    playing(call.argument<String>("title"), call.argument<String>("console"))
+                    if (call.argument<Boolean>("releaseSecondScreen") == true && SecondScreen.hide()) {
+                        // Give the second screen a moment to clear before the emulator wants it.
+                        main.postDelayed({ start() }, 350)
+                    } else {
+                        start()
                     }
                 }
-                "openApp" -> result.success(GameLauncher.openApp(app, call.argument<List<*>>("packages").orEmpty()))
+                "openApp" -> {
+                    if (call.argument<Boolean>("releaseSecondScreen") == true) SecondScreen.hide()
+                    result.success(GameLauncher.openApp(app, call.argument<List<*>>("packages").orEmpty()))
+                }
+                "installedApps" -> io.execute {
+                    val apps = try {
+                        GameLauncher.installedApps(app)
+                    } catch (_: Exception) {
+                        emptyList()
+                    }
+                    main.post { result.success(apps) }
+                }
+                "displays" -> {
+                    SecondScreen.listen(app) { channel?.invokeMethod("displaysChanged", null) }
+                    result.success(SecondScreen.describe(app))
+                }
+                "showCompanion" -> result.success(SecondScreen.show(app, call.argument<Map<*, *>>("state") ?: emptyMap<String, Any>()))
+                "hideCompanion" -> {
+                    SecondScreen.hide()
+                    result.success(null)
+                }
+                "apkMatchesSignature" -> {
+                    val path = call.argument<String>("path")
+                    result.success(path?.let { Signatures.apkMatches(app, it) })
+                }
                 "canInstallPackages" -> result.success(app.packageManager.canRequestPackageInstalls())
                 "openInstallPermission" -> {
                     val i = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${app.packageName}"))
@@ -91,6 +124,12 @@ object NativeBridge {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    /** The companion screen shows the game that was just started. */
+    private fun playing(title: String?, console: String?) {
+        if (title == null) return
+        SecondScreen.update(mapOf("mode" to "playing", "title" to title, "console" to (console ?: "")))
     }
 
     /** "Cancel all" on the download notification. */

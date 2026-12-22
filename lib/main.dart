@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'app_services.dart';
+import 'companion.dart';
 import 'screens/home_screen.dart';
 import 'ui/cc_widgets.dart';
 import 'ui/pad_navigator.dart';
@@ -10,6 +11,15 @@ import 'ui/theme.dart';
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const ConsoleCabinetApp());
+}
+
+/// The companion screen on a two-screen device's second display, started
+/// by SecondScreen.kt in its own engine. Must stay in this file: Android
+/// looks the entrypoint up in the app's main library.
+@pragma('vm:entry-point')
+void companionMain() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const CompanionApp());
 }
 
 class ConsoleCabinetApp extends StatefulWidget {

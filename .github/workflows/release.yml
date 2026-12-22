@@ -42,7 +42,14 @@ jobs:
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::warning::No signing secrets set. The APK is signed with a throwaway debug key, so users cannot update it in place later."
+            # Without the release key every build gets a new throwaway debug
+            # key, and Android refuses to install it over the last one
+            # ("package conflicts with an existing package"). Never publish that.
+            if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+              echo "::error::Android signing secrets are missing. Run scripts/setup_android_signing.py once, then tag again."
+              exit 1
+            fi
+            echo "::warning::No signing secrets set. This test APK is signed with a throwaway debug key and cannot update an installed copy."
             exit 0
           fi
           echo "$KEYSTORE_BASE64" | base64 -d > android/app/upload-keystore.jks

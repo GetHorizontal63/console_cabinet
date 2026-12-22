@@ -35,6 +35,26 @@ List<String> _strList(Map<String, dynamic>? o, String k) {
 
 String? _nonBlank(String? s) => (s == null || s.trim().isEmpty) ? null : s;
 
+/// A game's title from a file or folder name, as a person would write it:
+/// "Legend of Zelda, The - A Link to the Past (USA) [!].sfc" becomes
+/// "The Legend of Zelda - A Link to the Past". [extension] (without the dot)
+/// is stripped when the name ends with it.
+String cleanGameTitle(String raw, {String extension = ''}) {
+  var t = raw.trim();
+  if (extension.isNotEmpty && t.toLowerCase().endsWith('.${extension.toLowerCase()}')) {
+    t = t.substring(0, t.length - extension.length - 1);
+  }
+  t = t
+      .replaceAll(RegExp(r'\s*[(\[][^)\]]*[)\]]'), '') // (USA) (Rev 1) [!] [T+Eng]
+      .replaceAll('_', ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim()
+      .replaceAll(RegExp(r'[\s.,-]+$'), '');
+  final article = RegExp(r'^(.+?), (The|A|An)\b(.*)$', caseSensitive: false).firstMatch(t);
+  if (article != null) t = '${article.group(2)} ${article.group(1)}${article.group(3)}';
+  return t.isEmpty ? raw.trim() : t;
+}
+
 enum PlayStatus {
   incomplete('incomplete', 'Playing / Incomplete'),
   finished('finished', 'Finished'),
@@ -480,6 +500,18 @@ class Rom {
     final releaseSec = release == null ? null : (release > 100000000000 ? release ~/ 1000 : release);
     final rawScore = _double(meta, 'average_rating') ?? _double(igdb, 'total_rating');
     final fsName = _str(o, 'fs_name') ?? '';
+    final fsNoExt = _str(o, 'fs_name_no_ext') ??
+        (fsName.contains('.') ? fsName.substring(0, fsName.lastIndexOf('.')) : fsName);
+    final fsExt =
+        _str(o, 'fs_extension') ?? (fsName.contains('.') ? fsName.substring(fsName.lastIndexOf('.') + 1) : '');
+    final identified = _identified(o);
+    // RomM names a game it couldn't identify after its file or folder; show
+    // a title instead ("Super Mario World (USA).sfc" -> "Super Mario World").
+    final given = _nonBlank(_str(o, 'name'));
+    final fileish = {fsName, fsNoExt, _str(o, 'fs_name_no_tags')}.whereType<String>().map((x) => x.toLowerCase());
+    final name = given != null && !fileish.contains(given.toLowerCase()) && (identified || !RegExp(r'[(\[_]').hasMatch(given))
+        ? given
+        : cleanGameTitle(given ?? _str(o, 'fs_name_no_tags') ?? fsName, extension: fsExt);
     final romDir = [_str(o, 'fs_path'), fsName].whereType<String>().join('/').replaceAll(RegExp(r'^/+|/+$'), '');
 
     final files = _objs(o['files'] ?? o['included_files']).map((f) {
@@ -512,11 +544,10 @@ class Rom {
 
     return Rom(
       id: _int(o, 'id') ?? 0,
-      name: _nonBlank(_str(o, 'name')) ?? _str(o, 'fs_name_no_tags') ?? fsName,
+      name: name,
       fsName: fsName,
-      fsNameNoExt: _str(o, 'fs_name_no_ext') ??
-          (fsName.contains('.') ? fsName.substring(0, fsName.lastIndexOf('.')) : fsName),
-      fsExtension: _str(o, 'fs_extension') ?? (fsName.contains('.') ? fsName.substring(fsName.lastIndexOf('.') + 1) : ''),
+      fsNameNoExt: fsNoExt,
+      fsExtension: fsExt,
       platformId: _int(o, 'platform_id') ?? 0,
       platformSlug: _str(o, 'platform_slug') ?? '',
       platformName: _str(o, 'platform_display_name') ?? _str(o, 'platform_name') ?? '',
@@ -525,7 +556,7 @@ class Rom {
       coverUrl: _str(o, 'url_cover'),
       multiFile: _bool(o, 'has_multiple_files') ?? _bool(o, 'multi') ?? false,
       user: RomUserProps.parse(_obj(o['rom_user'])),
-      identified: _identified(o),
+      identified: identified,
       summary: _str(o, 'summary'),
       genres: _strList(meta, 'genres'),
       regions: _strList(o, 'regions'),
@@ -575,6 +606,38 @@ class Rom {
   /// Other versions RomM itself considers the same game on this platform.
   final List<int> siblingIds;
   final RomExtras extras;
+
+  /// The few fields kept in the download history, so finished downloads
+  /// survive an app restart (see RomDownloadQueue).
+  Map<String, dynamic> toHistoryJson() => {
+        'id': id,
+        'name': name,
+        'fs_name': fsName,
+        'platform_id': platformId,
+        if (coverPath != null) 'cover': coverPath,
+        if (coverUrl != null) 'cover_url': coverUrl,
+        'size': sizeBytes,
+      };
+
+  factory Rom.fromHistoryJson(Map<String, dynamic> j) {
+    final fsName = _str(j, 'fs_name') ?? '';
+    final dot = fsName.lastIndexOf('.');
+    return Rom(
+      id: _int(j, 'id') ?? 0,
+      name: _str(j, 'name') ?? fsName,
+      fsName: fsName,
+      fsNameNoExt: dot > 0 ? fsName.substring(0, dot) : fsName,
+      fsExtension: dot > 0 ? fsName.substring(dot + 1) : '',
+      platformId: _int(j, 'platform_id') ?? 0,
+      platformSlug: '',
+      platformName: '',
+      sizeBytes: _int(j, 'size') ?? 0,
+      coverPath: _str(j, 'cover'),
+      coverUrl: _str(j, 'cover_url'),
+      multiFile: false,
+      user: const RomUserProps(),
+    );
+  }
 
   Rom withUser(RomUserProps u) => Rom(
         id: id,

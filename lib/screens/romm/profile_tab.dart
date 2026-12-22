@@ -184,6 +184,31 @@ class _ProfileTabState extends State<ProfileTab> {
           onTap: mobile ? _pickInstallRoot : null,
           trailing: go('Change', _pickInstallRoot),
         ),
+      if (HostOs.current == HostOs.android)
+        ListenableBuilder(
+          listenable: services.companion,
+          builder: (context, _) {
+            final c = services.companion;
+            final second = c.secondScreen;
+            return SettingBlock(
+              header: 'Second screen',
+              title: second == null
+                  ? 'One screen found'
+                  : 'Two screens · ${second.width}×${second.height} second display',
+              subtitle: second == null
+                  ? 'On two-screen devices (AYN Thor, Retroid Pocket DS) Console Cabinet shows game details on the '
+                      'second screen and hands it to emulators for DS, 3DS and Wii U games.'
+                  : 'Game details show on the second screen while you browse and play. DS, 3DS and Wii U games '
+                      '(and any game set to it on its page) give it to the emulator instead.',
+              trailing: second == null
+                  ? go('Check again', c.refresh)
+                  : CcToggle(services.settings.useSecondScreen, (v) async {
+                      await c.setEnabled(v);
+                      if (mounted) setState(() {});
+                    }, label: 'Use the second screen'),
+            );
+          },
+        ),
       if (HostOs.current == HostOs.windows) const PcStoreSettings(),
       if (HostOs.current == HostOs.windows)
         SettingBlock(
@@ -465,7 +490,7 @@ class ConsolesListScreen extends StatelessWidget {
           children: [
             PageTitle('Consoles', code: 'CFG-CON ▾', second: 'Folders, archives, RomM platform', size: wide ? 44 : 28),
             SizedBox(height: wide ? 36 : 24),
-            for (final c in s.consoles)
+            for (final c in sortConsoles(s.consoles, context.services.settings.consoleSort))
               () {
                 final cfg = s.store.console(c.id);
                 final p = s.platformFor(c);

@@ -1,12 +1,13 @@
 {
   "schema": 1,
-  "updated": "2026-12-21",
+  "updated": "2026-12-22",
   "consoles": [
     {
       "id": "nes",
       "name": "NES",
       "short": "NES",
       "maker": "Nintendo",
+      "year": 1983,
       "core": "mesen",
       "emulators": [
         "retroarch"
@@ -26,6 +27,7 @@
       "name": "SNES",
       "short": "SNES",
       "maker": "Nintendo",
+      "year": 1990,
       "core": "snes9x",
       "emulators": [
         "retroarch"
@@ -49,6 +51,7 @@
       "name": "Game Boy",
       "short": "GB",
       "maker": "Nintendo",
+      "year": 1989,
       "core": "gambatte",
       "emulators": [
         "retroarch"
@@ -67,6 +70,7 @@
       "name": "Game Boy Color",
       "short": "GBC",
       "maker": "Nintendo",
+      "year": 1998,
       "core": "gambatte",
       "emulators": [
         "retroarch"
@@ -85,6 +89,7 @@
       "name": "Game Boy Advance",
       "short": "GBA",
       "maker": "Nintendo",
+      "year": 2001,
       "core": "mgba",
       "emulators": [
         "retroarch"
@@ -103,6 +108,7 @@
       "name": "Nintendo 64",
       "short": "N64",
       "maker": "Nintendo",
+      "year": 1996,
       "emulators": [
         "m64plusfz",
         "rmg"
@@ -120,6 +126,8 @@
       "name": "Nintendo DS",
       "short": "DS",
       "maker": "Nintendo",
+      "year": 2004,
+      "dual_screen": true,
       "emulators": [
         "melonds"
       ],
@@ -137,6 +145,8 @@
       "name": "Nintendo 3DS",
       "short": "3DS",
       "maker": "Nintendo",
+      "year": 2011,
+      "dual_screen": true,
       "emulators": [
         "azahar"
       ],
@@ -159,6 +169,7 @@
       "name": "GameCube",
       "short": "GameCube",
       "maker": "Nintendo",
+      "year": 2001,
       "emulators": [
         "dolphin"
       ],
@@ -178,6 +189,7 @@
       "name": "Wii",
       "short": "Wii",
       "maker": "Nintendo",
+      "year": 2006,
       "emulators": [
         "dolphin"
       ],
@@ -195,6 +207,8 @@
       "name": "Wii U",
       "short": "Wii U",
       "maker": "Nintendo",
+      "year": 2012,
+      "dual_screen": true,
       "emulators": [
         "cemu"
       ],
@@ -215,6 +229,7 @@
       "name": "Switch",
       "short": "Switch",
       "maker": "Nintendo",
+      "year": 2017,
       "emulators": [
         "eden",
         "peanuts"
@@ -239,6 +254,7 @@
       "name": "Switch 2",
       "short": "Switch 2",
       "maker": "Nintendo",
+      "year": 2025,
       "emulators": [
         "banana"
       ],
@@ -261,6 +277,7 @@
       "name": "PlayStation",
       "short": "PS1",
       "maker": "Sony",
+      "year": 1994,
       "emulators": [
         "duckstation"
       ],
@@ -285,6 +302,7 @@
       "name": "PlayStation 2",
       "short": "PS2",
       "maker": "Sony",
+      "year": 2000,
       "emulators": [
         "armsx2",
         "pcsx2"
@@ -307,6 +325,7 @@
       "name": "PlayStation 3",
       "short": "PS3",
       "maker": "Sony",
+      "year": 2006,
       "emulators": [
         "armsx3",
         "rpcs3"
@@ -329,6 +348,7 @@
       "name": "PSP",
       "short": "PSP",
       "maker": "Sony",
+      "year": 2004,
       "emulators": [
         "ppsspp"
       ],
@@ -346,6 +366,7 @@
       "name": "PS Vita",
       "short": "Vita",
       "maker": "Sony",
+      "year": 2011,
       "emulators": [
         "vita3k"
       ],
@@ -369,6 +390,7 @@
       "name": "Xbox",
       "short": "Xbox",
       "maker": "Microsoft",
+      "year": 2001,
       "emulators": [
         "hakux",
         "xemu"
@@ -391,6 +413,7 @@
       "name": "Xbox 360",
       "short": "360",
       "maker": "Microsoft",
+      "year": 2005,
       "emulators": [
         "xendroid",
         "xenia"
@@ -409,6 +432,7 @@
       "name": "Genesis / Mega Drive",
       "short": "Genesis",
       "maker": "Sega",
+      "year": 1988,
       "core": "genesis_plus_gx",
       "emulators": [
         "retroarch"
@@ -433,6 +457,7 @@
       "name": "Game Gear",
       "short": "Game Gear",
       "maker": "Sega",
+      "year": 1990,
       "core": "genesis_plus_gx",
       "emulators": [
         "retroarch"
@@ -452,6 +477,7 @@
       "name": "Atari 2600",
       "short": "2600",
       "maker": "Atari",
+      "year": 1977,
       "core": "stella",
       "emulators": [
         "retroarch"
@@ -470,6 +496,7 @@
       "name": "Atari 5200",
       "short": "5200",
       "maker": "Atari",
+      "year": 1982,
       "core": "a5200",
       "emulators": [
         "retroarch"
@@ -488,6 +515,7 @@
       "name": "Steam (PC games)",
       "short": "Steam",
       "maker": "Valve",
+      "year": 2003,
       "emulators": [
         "gamenative"
       ],
@@ -612,7 +640,13 @@
       "name": "Cemu",
       "license": "MPL-2.0",
       "homepage": "https://cemu.info",
-      "notes": "No official Android build yet.",
+      "notes": "Android: install Cemu's official Android app from the project's site, then games start from here.",
+      "android": {
+        "source": {
+          "type": "page",
+          "url": "https://cemu.info"
+        }
+      },
       "windows": {
         "source": {
           "type": "github_release",
@@ -903,7 +937,7 @@
     }
   },
   "launch": {
-    "_comment": "How to start a game in each emulator, from ES-DE's launch rules. {rom}: the game file. {rom_uri}: a content:// link to it (Android). {core}: the RetroArch core named by the console's core. {pkg}: the installed Android package. 'fullscreen' and 'windowed' args go before 'args'.",
+    "_comment": "How to start a game in each emulator, from ES-DE's launch rules (es_systems.xml, es_find_rules.xml). {rom}: the game file path (%ROM%). {rom_saf}: a storage document link to it (%ROMSAF%, Android). {rom_uri}: a link from the app's own file provider (%ROMPROVIDER%, Android). {rom_contents}: the text in the game file (%INJECT%=%ROM%). {core}: the RetroArch core named by the console's core. {pkg}: the installed Android package. 'fullscreen' and 'windowed' args go before 'args'.",
     "retroarch": {
       "windows": {
         "args": [
@@ -932,12 +966,13 @@
     "m64plusfz": {
       "android": {
         "components": [
-          "org.mupen64plusae.v3.alpha/paulscode.android.mupen64plusae.SplashActivity",
+          "org.mupen64plusae.v3.fzurita.amazon/paulscode.android.mupen64plusae.SplashActivity",
+          "org.mupen64plusae.v3.fzurita.pro/paulscode.android.mupen64plusae.SplashActivity",
           "org.mupen64plusae.v3.fzurita/paulscode.android.mupen64plusae.SplashActivity",
-          "org.mupen64plusae.v3.fzurita.pro/paulscode.android.mupen64plusae.SplashActivity"
+          "org.mupen64plusae.v3.alpha/paulscode.android.mupen64plusae.SplashActivity"
         ],
         "action": "android.intent.action.VIEW",
-        "data": "{rom_uri}"
+        "data": "{rom_saf}"
       }
     },
     "rmg": {
@@ -968,7 +1003,7 @@
         ],
         "action": "me.magnum.melonds.LAUNCH_ROM",
         "extras": {
-          "uri": "{rom_uri}"
+          "uri": "{rom_saf}"
         }
       }
     },
@@ -987,7 +1022,7 @@
           "io.github.lime3ds.android/org.citra.citra_emu.activities.EmulationActivity"
         ],
         "clear_task": true,
-        "data": "{rom_uri}"
+        "data": "{rom_saf}"
       }
     },
     "dolphin": {
@@ -1013,7 +1048,7 @@
         "action": "android.intent.action.MAIN",
         "category": "android.intent.category.LEANBACK_LAUNCHER",
         "extras": {
-          "AutoStartFile": "{rom_uri}"
+          "AutoStartFile": "{rom_saf}"
         }
       }
     },
@@ -1026,6 +1061,13 @@
         "fullscreen": [
           "-f"
         ]
+      },
+      "android": {
+        "components": [
+          "info.cemu.cemu/info.cemu.cemu.emulation.EmulationActivity",
+          "info.cemu.Cemu/info.cemu.Cemu.emulation.EmulationActivity"
+        ],
+        "data": "{rom_saf}"
       }
     },
     "eden": {
@@ -1041,7 +1083,8 @@
       "android": {
         "components": [
           "dev.eden.eden_emulator/org.yuzu.yuzu_emu.activities.EmulationActivity",
-          "dev.legacy.eden_emulator/org.yuzu.yuzu_emu.activities.EmulationActivity"
+          "dev.legacy.eden_emulator/org.yuzu.yuzu_emu.activities.EmulationActivity",
+          "com.miHoYo.Yuanshen/org.yuzu.yuzu_emu.activities.EmulationActivity"
         ],
         "action": "android.nfc.action.TECH_DISCOVERED",
         "data": "{rom_uri}"
@@ -1069,7 +1112,7 @@
           "resumeState": false
         },
         "extras": {
-          "bootPath": "{rom_uri}"
+          "bootPath": "{rom_saf}"
         }
       }
     },
@@ -1079,10 +1122,11 @@
           "come.nanodata.armsx2/com.armsx2.MainActivity",
           "com.armsx2/.MainActivity",
           "com.armsx2.nightly/com.armsx2.MainActivity",
-          "come.nanodata.armsx2/kr.co.iefriends.pcsx2.MainActivity"
+          "come.nanodata.armsx2/kr.co.iefriends.pcsx2.MainActivity",
+          "come.nanodata.armsx2.debug/kr.co.iefriends.pcsx2.MainActivity"
         ],
         "action": "android.intent.action.VIEW",
-        "data": "{rom_uri}"
+        "data": "{rom_saf}"
       }
     },
     "pcsx2": {
@@ -1121,12 +1165,12 @@
       },
       "android": {
         "components": [
-          "org.ppsspp.ppsspp/.PpssppActivity",
-          "org.ppsspp.ppssppgold/org.ppsspp.ppsspp.PpssppActivity"
+          "org.ppsspp.ppssppgold/org.ppsspp.ppsspp.PpssppActivity",
+          "org.ppsspp.ppsspp/.PpssppActivity"
         ],
         "action": "android.intent.action.VIEW",
         "category": "android.intent.category.DEFAULT",
-        "data": "{rom_uri}"
+        "data": "{rom_saf}"
       }
     },
     "hakux": {
@@ -1135,7 +1179,7 @@
           "com.rfandango.haku_x/.LauncherActivity"
         ],
         "action": "android.intent.action.VIEW",
-        "data": "{rom_uri}"
+        "data": "{rom_saf}"
       }
     },
     "xemu": {
@@ -1154,7 +1198,7 @@
         "components": [
           "xendroid.compose/.EmulatorHostActivity"
         ],
-        "data": "{rom_uri}"
+        "data": "{rom_saf}"
       }
     },
     "xenia": {
@@ -1165,6 +1209,44 @@
         "fullscreen": [
           "--fullscreen=true"
         ]
+      }
+    },
+    "armsx3": {
+      "android": {
+        "components": [
+          "com.armsx3/com.armsx2.Main"
+        ],
+        "extras": {
+          "path": "{rom}"
+        }
+      }
+    },
+    "vita3k": {
+      "android": {
+        "components": [
+          "org.vita3k.emulator/.Emulator",
+          "org.vita3k.emulator.ikhoeyZX/org.vita3k.emulator.Emulator"
+        ],
+        "array_extras": {
+          "AppStartParameters": [
+            "-r",
+            "{rom_contents}"
+          ]
+        }
+      }
+    },
+    "gamenative": {
+      "android": {
+        "components": [
+          "app.gamenative/.MainActivity"
+        ],
+        "action": "app.gamenative.LAUNCH_GAME",
+        "extras": {
+          "game_source": "STEAM"
+        },
+        "int_extras": {
+          "app_id": "{rom_contents}"
+        }
       }
     }
   },

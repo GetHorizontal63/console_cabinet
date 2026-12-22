@@ -7,6 +7,9 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../models/catalog.dart';
 import '../../romm/game_keys.dart';
 import '../../romm/romm_models.dart';
+import '../../services/companion.dart';
+import '../../services/game_launcher.dart';
+import '../../ui/add_emulator_dialog.dart';
 import '../../ui/cc_widgets.dart';
 import '../../ui/romm_actions.dart';
 import '../../ui/romm_widgets.dart';
@@ -138,6 +141,46 @@ class _GameScreenState extends State<GameScreen> {
     if (!done) _set(() => _toast = "Couldn't delete every file");
   }
 
+  int? _companionFor;
+  CompanionController? _companion;
+
+  /// Two-screen devices: the companion screen shows this game.
+  Future<void> _toCompanion(Rom r, Console? console) async {
+    if (!mounted) return;
+    final companion = _companion = context.services.companion;
+    if (!companion.active) return;
+    final s = context.romm;
+    final url = s.coverFor(r);
+    String? path;
+    if (url != null) {
+      try {
+        path = (await s.imageFile(url)).path;
+      } catch (_) {}
+    }
+    if (mounted && _selectedId == r.id) companion.showGame(this, r, console: console, cover: path);
+  }
+
+  @override
+  void dispose() {
+    _companion?.closePage(this);
+    super.dispose();
+  }
+
+  /// Which emulator plays this game: the console's (automatic) or one picked for it.
+  Future<void> _pickEmulator(Rom r, Console c, String? id) async {
+    final services = context.services;
+    if (id == _addEmulatorChoice) {
+      final u = await showAddEmulator(context, services, console: c);
+      if (u == null) return;
+      await services.saveUserEmulator(u);
+      id = u.id;
+    }
+    await services.settings.setEmulatorForGame(r.id, id);
+    _set(() {});
+  }
+
+  static const _addEmulatorChoice = '+add';
+
   @override
   Widget build(BuildContext context) {
     return RommBuilder(builder: (context) {
@@ -157,6 +200,10 @@ class _GameScreenState extends State<GameScreen> {
       }
       final versions = _allIds.map((id) => _details[id]).whereType<Rom>().toList()..sort(GameKeys.compareVersions);
       final console = s.consoleForPlatform(r.platformId);
+      if (_companionFor != r.id) {
+        _companionFor = r.id;
+        WidgetsBinding.instance.addPostFrameCallback((_) => _toCompanion(r, console));
+      }
       final v = _View(
         state: this,
         rom: r,
@@ -314,6 +361,12 @@ class _View {
     ]);
   }
 
+  /// Format and size; the game's title is shown above, never its file name.
+  String get _fileLine => [
+        if (rom.multiFile) '${rom.files.length} files' else if (rom.fsExtension.isNotEmpty) rom.fsExtension.toUpperCase(),
+        formatBytes(rom.sizeBytes),
+      ].join(' · ');
+
   Widget _versionSide(BuildContext context) {
     if (versions.length > 1) {
       return Align(
@@ -323,7 +376,7 @@ class _View {
           labels: [for (final x in versions) versionLabel(x)],
           index: _versionIndex,
           onChanged: (i) => state._set(() => state._selectedId = versions[i].id),
-          footer: '${rom.fsName} · ${formatBytes(rom.sizeBytes)}',
+          footer: _fileLine,
         ),
       );
     }
@@ -345,7 +398,7 @@ class _View {
             ),
           ),
           const SizedBox(height: 12),
-          Text('${rom.fsName} · ${formatBytes(rom.sizeBytes)}',
+          Text(_fileLine,
               textAlign: TextAlign.center, style: CcType.body(10.5, color: Cc.mute)),
         ]),
       ),
@@ -549,6 +602,7 @@ class _View {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       main,
       if (!showsMark) ...[const SizedBox(height: 10), markPlayed],
+      if (c != null) ...[const SizedBox(height: 12), _playsIn(context, c, mobile: mobile)],
       if (note.isNotEmpty) ...[
         const SizedBox(height: 12),
         Text(note[0].toUpperCase() + note.substring(1), style: CcType.body(mobile ? 10.5 : 11, color: Cc.mute)),
@@ -557,6 +611,59 @@ class _View {
         const SizedBox(height: 8),
         Text(toast, style: CcType.body(11.5, color: toast.startsWith("Couldn't") ? Cc.error : Cc.accent)),
       ],
+    ]);
+  }
+
+  /// "Plays in" for this game: the console's emulator unless one is picked
+  /// here, plus, on a two-screen device, who gets the second screen.
+  Widget _playsIn(BuildContext context, Console c, {required bool mobile}) {
+    final services = context.services;
+    final os = HostOs.current;
+    final emus = services.catalog.emulatorsFor(c, os);
+    final launcher = GameLauncher(services);
+    final picked = services.settings.emulatorForGame(rom.id);
+    final pickedValid = emus.any((e) => e.id == picked);
+    final consoleEmu = launcher.emulatorFor(c);
+    final now = launcher.emulatorFor(c, rom: rom);
+    final label = now == null ? 'No emulator yet' : now.name;
+    final fs = mobile ? 9.5 : 10.0;
+    final companion = services.companion;
+    final dual = services.settings.secondScreenForGame(rom.id) ?? c.dualScreen;
+    return Wrap(spacing: 10, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+      TrackedText('PLAYS IN', style: CcType.kicker(8, color: Cc.dim)),
+      PopupMenuButton<String>(
+        tooltip: 'Emulator for this game',
+        color: Cc.raised,
+        onSelected: (id) => state._pickEmulator(rom, c, id.isEmpty ? null : id),
+        itemBuilder: (_) => [
+          PopupMenuItem(
+            value: '',
+            child: Text('Same as ${c.shortName}${consoleEmu == null ? '' : ' (${consoleEmu.name})'}',
+                style: CcType.body(12, color: Cc.fg)),
+          ),
+          const PopupMenuDivider(),
+          for (final e in emus)
+            PopupMenuItem(
+              value: e.id,
+              child: Text('${e.name}${e.user ? ' · yours' : ''}${pickedValid && e.id == picked ? '  ✓' : ''}',
+                  style: CcType.body(12, color: Cc.fg)),
+            ),
+          const PopupMenuDivider(),
+          PopupMenuItem(
+            value: _GameScreenState._addEmulatorChoice,
+            child: Text('Add an emulator…', style: CcType.body(12, color: Cc.accent)),
+          ),
+        ],
+        child: IgnorePointer(
+          child: CcButton(pickedValid ? '$label · this game' : label, () {},
+              trailingIcon: Icons.arrow_drop_down, height: 34, fontSize: fs),
+        ),
+      ),
+      if (os == HostOs.android && companion.hasSecondScreen)
+        CcButton(dual ? 'Second screen: emulator' : 'Second screen: Console Cabinet', () async {
+          await services.settings.setSecondScreenForGame(rom.id, dual == c.dualScreen ? !dual : null);
+          state._set(() {});
+        }, icon: Icons.splitscreen, height: 34, fontSize: fs, selected: dual),
     ]);
   }
 

@@ -80,14 +80,18 @@ class GameLauncher {
     '.md', '.pdf', '.sav', '.srm', '.state', '.dat', '.sfv', '.md5', '.sha1', '.log',
   };
 
-  /// The emulator a console plays with here: the user's pick, else the first
-  /// one that has a launch recipe for this OS, else the first one at all.
-  Emulator? emulatorFor(Console c) {
+  /// The emulator a game plays with here: the one picked for that game,
+  /// else the one picked for its console, else the first that has a launch
+  /// recipe for this OS, else the first one at all. Emulators the user added
+  /// count like catalog ones.
+  Emulator? emulatorFor(Console c, {Rom? rom}) {
     final options = s.catalog.emulatorsFor(c, _os);
     if (options.isEmpty) return null;
-    final chosen = s.settings.emulatorFor(c.id);
-    for (final e in options) {
-      if (e.id == chosen) return e;
+    for (final chosen in [if (rom != null) s.settings.emulatorForGame(rom.id), s.settings.emulatorFor(c.id)]) {
+      if (chosen == null) continue;
+      for (final e in options) {
+        if (e.id == chosen) return e;
+      }
     }
     if (_os == HostOs.windows) {
       final installed = s.settings.installed;
@@ -169,21 +173,30 @@ class GameLauncher {
   /// Starts [rom]. Windows returns the running game; Android hands the game to
   /// the emulator app and returns null.
   Future<RunningGame?> launch(Rom rom, Console c, {StatusCallback? onStatus}) async {
-    final emu = emulatorFor(c);
-    if (emu == null) throw LaunchProblem('No emulator for ${c.name} on ${_os.label}.');
+    final emu = emulatorFor(c, rom: rom);
+    if (emu == null) {
+      throw LaunchProblem('No emulator for ${c.name} on ${_os.label} yet. Add one in Emulators › ${c.shortName}.');
+    }
     onStatus?.call('Finding the game…', null);
     final rom0 = await romPath(rom, c);
     if (rom0 == null) {
       throw LaunchProblem('${rom.name} isn\'t in ${s.session.folderFor(c)}. Download it first.');
     }
     if (_os == HostOs.windows) return _launchWindows(emu, rom, rom0, c, onStatus);
-    await _launchAndroid(emu, rom0, c, onStatus);
+    await _launchAndroid(emu, rom, rom0, c, onStatus);
     return null;
   }
 
   // ---------------------------------------------------------------- Windows
 
   Future<String> _exeFor(Emulator emu, StatusCallback? onStatus) async {
+    if (emu.user) {
+      final exe = s.catalog.userEmulator(emu.id)?.exe;
+      if (exe == null || !await File(exe).exists()) {
+        throw LaunchProblem('${emu.name} isn\'t at ${exe ?? 'the path you gave'} any more. Edit it in Emulators.');
+      }
+      return exe;
+    }
     final saved = s.settings.installed[emu.id]?.exePath;
     if (saved != null && await File(saved).exists()) return saved;
     final build = emu.buildFor(HostOs.windows)!;
@@ -267,20 +280,34 @@ class GameLauncher {
 
   // ---------------------------------------------------------------- Android
 
-  Future<void> _launchAndroid(Emulator emu, String path, Console c, StatusCallback? onStatus) async {
+  /// Hands the game to the Android emulator the way ES-DE does: its own
+  /// activity, action, data and extras, with the game as a file path, a
+  /// storage document link or a shared link, whichever that emulator takes.
+  ///
+  /// On a two-screen device the emulator gets the second screen for
+  /// two-screen consoles (DS, 3DS, Wii U); for other games Console Cabinet's
+  /// companion screen stays there, showing the game being played.
+  Future<void> _launchAndroid(Emulator emu, Rom rom, String path, Console c, StatusCallback? onStatus) async {
     final spec = s.catalog.launchFor(emu.id, HostOs.android);
-    final pkg = emu.buildFor(HostOs.android)?.source.package;
+    final user = s.catalog.userEmulator(emu.id);
+    final pkg = user?.package ?? emu.buildFor(HostOs.android)?.source.package;
+    final releaseSecond = !s.settings.useSecondScreen || (s.settings.secondScreenForGame(rom.id) ?? c.dualScreen);
     if (spec == null) {
-      if (pkg != null && await NativeBridge.openApp([pkg])) {
+      if (pkg != null && await NativeBridge.openApp([pkg], releaseSecondScreen: releaseSecond)) {
+        if (user != null) return; // the user chose "just open the app"
         throw LaunchProblem('${emu.name} can\'t be started on a game directly. Pick the game in ${emu.name}.');
       }
       throw EmulatorMissing(emu);
     }
     onStatus?.call('Starting ${emu.name}…', null);
     try {
-      await NativeBridge.launchGame(spec.toAndroid(), path, core: c.core);
+      await NativeBridge.launchGame(spec.toAndroid(), path,
+          core: c.core, releaseSecondScreen: releaseSecond, title: rom.name, console: c.name);
     } on PlatformException catch (e) {
-      if (e.code == 'notInstalled') throw EmulatorMissing(emu);
+      if (e.code == 'notInstalled') {
+        if (user != null) throw LaunchProblem('${emu.name} (${user.package}) isn\'t installed, or can\'t open games this way.');
+        throw EmulatorMissing(emu);
+      }
       throw LaunchProblem(e.message ?? 'Could not start ${emu.name}.');
     }
   }

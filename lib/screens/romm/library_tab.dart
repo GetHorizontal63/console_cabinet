@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../models/catalog.dart';
 import '../../ui/cc_widgets.dart';
 import '../../ui/romm_actions.dart';
 import '../../ui/romm_widgets.dart';
@@ -38,7 +39,18 @@ class _LibraryTabState extends State<LibraryTab> {
               title: 'My library', action: 'Connect to RomM', onAction: widget.onConnect),
         );
       }
-      final enabled = s.consoles.where((c) => s.store.console(c.id).enabled).toList();
+      final settings = context.services.settings;
+      final enabled = sortConsoles(s.consoles.where((c) => s.store.console(c.id).enabled), settings.consoleSort);
+      final sortTabs = UnderlineTabs<ConsoleSort>(
+        size: wide ? 10.5 : 9.5,
+        scroll: false,
+        items: [for (final v in ConsoleSort.values) TabItem(v, v.label)],
+        selected: settings.consoleSort,
+        onSelected: (v) async {
+          await settings.setConsoleSort(v);
+          if (mounted) setState(() {});
+        },
+      );
       final makers = <String, int>{'All': enabled.length};
       for (final c in enabled) {
         makers[c.maker] = (makers[c.maker] ?? 0) + 1;
@@ -123,6 +135,8 @@ class _LibraryTabState extends State<LibraryTab> {
             Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
               Expanded(child: Align(alignment: Alignment.centerLeft, child: tabs)),
               const SizedBox(width: 16),
+              sortTabs,
+              const SizedBox(width: 18),
               CcButton('On device', () => s.setOnDeviceOnly(!s.onDeviceOnly),
                   height: 36, fontSize: 10, selected: s.onDeviceOnly),
               const SizedBox(width: 10),
@@ -183,6 +197,10 @@ class _LibraryTabState extends State<LibraryTab> {
                   CcIconBox(Icons.refresh, _refresh, tooltip: 'Refresh library', size: 36, busy: s.refreshing),
                 ]),
               ),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(18, 6, 18, 0),
+              sliver: SliverToBoxAdapter(child: Align(alignment: Alignment.centerLeft, child: sortTabs)),
             ),
             if (error != null)
               SliverPadding(padding: const EdgeInsets.symmetric(horizontal: 18), sliver: SliverToBoxAdapter(child: error)),

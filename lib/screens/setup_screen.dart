@@ -38,7 +38,7 @@ class _SetupScreenState extends State<SetupScreen> {
     final cat = s.catalog;
     final os = HostOs.current;
     for (final c in widget.consoles) {
-      final emus = cat.emulatorsFor(c, os);
+      final emus = cat.catalogEmulatorsFor(c, os);
       for (final e in emus) {
         if (!_emulators.any((x) => x.id == e.id)) _emulators.add(e);
       }

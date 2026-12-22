@@ -16,9 +16,39 @@ enum JobState { queued, running, done, failed, cancelled }
 
 class RomJob {
   RomJob(this.rom, this.consoleId);
+
+  /// A download from an earlier run, read back from the saved history.
+  factory RomJob.fromJson(Map<String, dynamic> j) {
+    final job = RomJob(Rom.fromHistoryJson((j['rom'] as Map? ?? const {}).cast<String, dynamic>()),
+        j['console'] as String? ?? '');
+    final state = JobState.values.where((s) => s.name == j['state']).firstOrNull ?? JobState.failed;
+    job.finishedAt = DateTime.tryParse(j['at'] as String? ?? '');
+    job.total = (j['total'] as num?)?.toInt() ?? 0;
+    job.error = j['error'] as String?;
+    if (state == JobState.queued || state == JobState.running) {
+      // The app closed before it finished.
+      job
+        ..state = JobState.cancelled
+        ..phase = 'Stopped when the app closed';
+    } else {
+      job
+        ..state = state
+        ..phase = switch (state) {
+          JobState.done => 'Done',
+          JobState.failed => 'Failed',
+          _ => 'Cancelled',
+        };
+      if (state == JobState.done) job.done = job.total;
+    }
+    return job;
+  }
+
   final Rom rom;
   final String consoleId;
   JobState state = JobState.queued;
+
+  /// When it finished, failed or was cancelled.
+  DateTime? finishedAt;
   String phase = 'Waiting';
   int done = 0;
   int total = 0;
@@ -27,6 +57,15 @@ class RomJob {
 
   double? get progress => total > 0 ? (done / total).clamp(0.0, 1.0).toDouble() : null;
   bool get active => state == JobState.queued || state == JobState.running;
+
+  Map<String, dynamic> toJson() => {
+        'rom': rom.toHistoryJson(),
+        'console': consoleId,
+        'state': state.name,
+        if (finishedAt != null) 'at': finishedAt!.toIso8601String(),
+        'total': total,
+        if (error != null) 'error': error,
+      };
 }
 
 class _Cancelled implements Exception {}
@@ -58,11 +97,37 @@ class RomDownloadQueue extends ChangeNotifier {
   RomJob? activeFor(int romId) => jobs.where((j) => j.rom.id == romId && j.active).firstOrNull;
   RomJob? latestFor(int romId) => jobs.where((j) => j.rom.id == romId).lastOrNull;
 
+  /// How many finished downloads the history keeps (oldest dropped first).
+  static const historyLimit = 300;
+
+  /// Loads the history saved by earlier runs. Called once at startup.
+  Future<void> restoreHistory() async {
+    jobs.insertAll(0, store.downloadHistory.map(RomJob.fromJson).where((j) => j.rom.id != 0));
+    notifyListeners();
+  }
+
+  /// Saves the whole list, finished and active, so it is all still there
+  /// after the app closes, until the user clears it.
+  Future<void> _saveHistory() {
+    final finished = jobs.where((j) => !j.active).toList();
+    final drop = finished.length > historyLimit ? finished.take(finished.length - historyLimit).toSet() : const <RomJob>{};
+    if (drop.isNotEmpty) jobs.removeWhere(drop.contains);
+    return store.saveDownloadHistory([for (final j in jobs) j.toJson()]);
+  }
+
   void enqueue(Rom rom, String consoleId) {
     if (activeFor(rom.id) != null) return;
     jobs.add(RomJob(rom, consoleId));
     notifyListeners();
+    _saveHistory();
     _pump();
+  }
+
+  /// Starts a failed or cancelled download again.
+  void retry(RomJob j) {
+    if (j.active) return;
+    jobs.remove(j);
+    enqueue(j.rom, j.consoleId);
   }
 
   void cancel(int romId) {
@@ -71,10 +136,12 @@ class RomDownloadQueue extends ChangeNotifier {
       if (j.state == JobState.queued) {
         j
           ..state = JobState.cancelled
-          ..phase = 'Cancelled';
+          ..phase = 'Cancelled'
+          ..finishedAt = DateTime.now();
       }
     }
     _afterChange();
+    _saveHistory();
   }
 
   void cancelAll() {
@@ -83,9 +150,11 @@ class RomDownloadQueue extends ChangeNotifier {
     }
   }
 
+  /// Clears the history: everything that isn't downloading or waiting.
   void clearFinished() {
     jobs.removeWhere((j) => !j.active);
     notifyListeners();
+    _saveHistory();
   }
 
   /// Deletes the files this app wrote for a ROM.
@@ -121,7 +190,9 @@ class RomDownloadQueue extends ChangeNotifier {
         ..phase = 'Starting';
       unawaited(_run(next).whenComplete(() {
         _running--;
+        next.finishedAt ??= DateTime.now();
         _afterChange(force: true);
+        _saveHistory();
         _pump();
       }));
     }

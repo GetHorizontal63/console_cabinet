@@ -197,7 +197,7 @@ On Android, saving to a shared folder needs **All files access**; the app asks t
 
 **Click a game marked On device, or press Play.** That's all. Console Cabinet:
 
-1. Picks the console's emulator (yours, if you chose one in [console settings](#settings)).
+1. Picks the emulator: the one chosen for this game on its page (**Plays in**), else the one chosen for the console in [console settings](#settings), else the console's default. Emulators you added yourself count too.
 2. Finds the game file in the console's folder. For multi-file games it picks the file ES-DE would: `.m3u`, then `.cue`, `.gdi`, `.chd`, `.iso` and so on.
 3. **Windows:** installs the emulator first if it's missing, plus the RetroArch core if one is needed.<br>**Android:** if the emulator isn't installed, offers to install it.
 4. Starts the game with ES-DE's launch rule for that emulator. See [launch rules](#launch-rules).
@@ -290,14 +290,28 @@ Each emulator's launch rule is in the `launch` section of [`catalog/catalog.json
 | DuckStation | `-batch <game>` | EmulationActivity with `bootPath` |
 | PCSX2 | `-batch <game>` | — (ARMSX2: VIEW intent) |
 | PPSSPP | `<game>` | PpssppActivity, VIEW intent |
-| Cemu / Eden | `-g <game>` | Eden: EmulationActivity |
+| Cemu / Eden | `-g <game>` | Cemu: EmulationActivity; Eden: EmulationActivity |
 | melonDS / Azahar | `<game>` | ROM link in the intent |
+| Vita3K / ARMSX3 / GameNative | — | Title id or path from the game file, as ES-DE does |
 | Rosalie's Mupen GUI | `--nogui -q <game>` | — (Mupen64Plus FZ: VIEW intent) |
 | RPCS3 | `--no-gui <game>` | — |
 | xemu | `-dvd_path <game>` | — (hakuX: VIEW intent) |
 | Xenia | `<game>` | — (XenDroid: VIEW intent) |
 
-On Windows the emulator is always started windowed, and Console Cabinet makes it full screen itself, so switching views never restarts the game. On Android, games are passed to emulators as `content://` links through the app's own file provider, so emulators don't need storage permission for them.
+On Windows the emulator is always started windowed, and Console Cabinet makes it full screen itself, so switching views never restarts the game. On Android each emulator gets the game the same way ES-DE hands it over: most standalone emulators get a storage document link (ES-DE's `%ROMSAF%`, so give the emulator your ROM folder in its own settings, as ES-DE asks), Eden gets a link from the app's own file provider (`%ROMPROVIDER%`), and RetroArch gets the file path.
+
+#### Your own emulators
+
+No console is locked to the catalog. On the **Emulators** tab, a console's page, its console settings or a game's **Plays in** menu, choose **Add emulator**:
+
+- **Windows:** pick the program and its arguments (`{rom}` is the game file).
+- **Android:** pick any installed app and how it gets the game: a storage link (most emulators), a shared link, just opening the app, or a custom intent copied from the emulator's ES-DE rule.
+
+Tick every console it plays. It then shows up wherever emulators are chosen, per console or per game.
+
+#### Two-screen devices (Android)
+
+On devices with a second built-in screen (AYN Thor, Retroid Pocket DS and similar), Console Cabinet puts a companion view on the second screen: the game you have open, and what's playing while you play. DS, 3DS and Wii U games give the second screen to the emulator instead; any other game can do the same from its page (**Second screen: emulator**), for example Switch games with a companion screen. **Profile → Second screen** turns it off.
 
 ---
 
@@ -464,10 +478,10 @@ Everything the app installs is listed in [`catalog/catalog.json`](catalog/catalo
 
 | Section | What it holds |
 |---|---|
-| `consoles` | Each console: maker, emulators, firmware, files you provide, ES-DE folder and RomM slugs (`romm`), RetroArch core (`core`) |
+| `consoles` | Each console: maker, launch `year`, emulators, firmware, files you provide, ES-DE folder and RomM slugs (`romm`), RetroArch core (`core`), `dual_screen` for two-screen consoles |
 | `emulators` | Where each emulator's Android and Windows builds come from (`source`), and its program file name (`exe`) |
 | `firmware` | Official firmware, only from the console maker's own servers |
-| `launch` | ES-DE's launch rule for each emulator and OS: Windows command lines (`args`, `fullscreen`, `windowed`, `core_dir`) and Android intents (`components`, `action`, `data`, `extras` …). Placeholders: `{rom}`, `{rom_uri}`, `{core}`, `{pkg}` |
+| `launch` | ES-DE's launch rule for each emulator and OS: Windows command lines (`args`, `fullscreen`, `windowed`, `core_dir`) and Android intents (`components`, `action`, `category`, `data`, `extras`, `bool_extras`, `int_extras`, `array_extras`, `clear_task`). Placeholders: `{rom}` (%ROM%), `{rom_saf}` (%ROMSAF%), `{rom_uri}` (%ROMPROVIDER%), `{rom_contents}` (%INJECT%=%ROM%), `{core}`, `{pkg}` |
 | `user_files` | Files only you can provide, with their checks and where they go. **No URLs allowed** |
 
 **Emulator sources:**
@@ -521,7 +535,13 @@ Push a tag such as `v0.2.4`. The **Release** workflow builds the APK, the Window
 
 ### Android signing
 
-Without signing secrets, release APKs are signed with a throwaway debug key, and users can't update in place between builds. To sign properly, create a keystore once and keep it safe:
+Android only installs an update over an app signed with the same key. Without signing secrets every build would get a new throwaway key, so the **Release** workflow refuses to publish a tagged build without them. Set them up once:
+
+```bash
+python scripts/setup_android_signing.py
+```
+
+It creates the keystore outside the repository (`~/.console_cabinet/`, back it up) and stores it in the repository's Actions secrets with `gh`. Copies installed before the key existed need one last uninstall; the app's updater explains this if it finds the keys differ. To do it by hand instead:
 
 ```bash
 keytool -genkey -v -keystore upload-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload
@@ -544,7 +564,7 @@ Never commit the keystore. `.gitignore` excludes `*.jks` and `key.properties`.
 - Docking emulators inside the app is Windows only. On Android, emulators always run full screen in their own app.
 - Some emulators can't be started on a game directly; ES-DE can't start them that way either. These open, and you start the game from inside the emulator.
 - The Windows builds aren't code-signed yet.
-- Without the signing secrets above, Android updates can't install over an older build.
+- Without the signing secrets above, tagged releases fail on purpose rather than ship an APK that can't update in place.
 
 <details>
 <summary><b>How it works</b> (for the curious and for developers)</summary>
@@ -559,7 +579,9 @@ Never commit the keystore. `.gitignore` excludes `*.jks` and `key.properties`.
    - The process starts with the windowed arguments, then the game's arguments.
 4. **Android:** a method-channel call to `GameLauncher.kt`, which:
    - tries each activity in the rule;
-   - fills `{rom}`, `{rom_uri}` (a FileProvider link with read permission granted), `{core}` and `{pkg}`;
+   - fills `{rom}`, `{rom_saf}` (a `com.android.externalstorage.documents` link), `{rom_uri}` (a FileProvider link, the only one given a read grant), `{rom_contents}`, `{core}` and `{pkg}`;
+   - user-added apps without an activity are matched by package, action and link (with the file's type if needed);
+   - starts it on the main display, closing the companion screen first for two-screen games.
    - sets the action, category, data and extras.
 
 #### Docking on Windows (`win_dock.dart`)

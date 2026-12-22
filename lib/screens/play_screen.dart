@@ -75,11 +75,11 @@ class _PlayScreenState extends State<PlayScreen> {
 
   static const _share = 0.78;
 
-  /// Display shape (width / height) per console.
+  /// Display shape (width / height) per console id.
   static const _aspect = {
-    'wiiu': 16 / 9, 'switch': 16 / 9, 'switch-2': 16 / 9, 'ps3': 16 / 9, 'xbox360': 16 / 9,
-    'psvita': 16 / 9, 'psp': 16 / 9, 'gba': 3 / 2, 'gb': 10 / 9, 'gbc': 10 / 9, 'gamegear': 10 / 9,
-    'nds': 2 / 3, 'n3ds': 5 / 6,
+    'wiiu': 16 / 9, 'switch': 16 / 9, 'switch2': 16 / 9, 'ps3': 16 / 9, 'xbox360': 16 / 9,
+    'vita': 16 / 9, 'psp': 16 / 9, 'gba': 3 / 2, 'gb': 10 / 9, 'gbc': 10 / 9, 'gamegear': 10 / 9,
+    'ds': 2 / 3, '3ds': 5 / 6,
   };
 
   double get _ratio => _aspect[widget.game.console.id] ?? 4 / 3;

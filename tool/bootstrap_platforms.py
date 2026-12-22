@@ -119,6 +119,41 @@ def patch_android() -> None:
     )
     patch(manifest, "game file provider",
           lambda t: sub_once(r"    </application>", lambda m: provider, t, already='android:name=".GameFileProvider"'))
+    # Android 11+ hides other apps unless asked: without this the app can't
+    # see installed emulators (it offers to install ones that are there),
+    # list apps to add as emulators, or grant them the game file. ES-DE
+    # declares the same permission for the same reason.
+    visibility = (
+        '\n    <!-- See installed emulators and hand them games, as ES-DE does -->'
+        '\n    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/>'
+    )
+    patch(manifest, "package visibility",
+          lambda t: sub_once(r"(<manifest[^>]*>)", lambda m: m.group(1) + visibility, t,
+                             already="QUERY_ALL_PACKAGES"))
+
+    # Companion screen on two-screen devices (SecondScreen.kt): its own
+    # task on the second display, never in recents.
+    companion = (
+        '        <activity\n'
+        '            android:name=".CompanionActivity"\n'
+        '            android:exported="false"\n'
+        '            android:theme="@style/LaunchTheme"\n'
+        '            android:launchMode="singleInstance"\n'
+        f'            android:taskAffinity="{ORG}.{PROJECT}.companion"\n'
+        '            android:excludeFromRecents="true"\n'
+        '            android:resizeableActivity="true"\n'
+        '            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize'
+        '|locale|layoutDirection|fontScale|screenLayout|density|uiMode"\n'
+        '            android:hardwareAccelerated="true">\n'
+        '            <meta-data\n'
+        '                android:name="io.flutter.embedding.android.NormalTheme"\n'
+        '                android:resource="@style/NormalTheme"/>\n'
+        '        </activity>\n'
+        '    </application>'
+    )
+    patch(manifest, "companion activity",
+          lambda t: sub_once(r"    </application>", lambda m: companion, t, already='android:name=".CompanionActivity"'))
+
     xml_dir = ROOT / "android/app/src/main/res/xml"
     xml_dir.mkdir(parents=True, exist_ok=True)
     (xml_dir / "cc_game_paths.xml").write_text(

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'models/catalog.dart';
 import 'romm/rom_download_queue.dart';
 import 'romm/romm_client.dart';
@@ -5,6 +7,7 @@ import 'romm/romm_session.dart';
 import 'romm/romm_store.dart';
 import 'services/app_updater.dart';
 import 'services/catalog_service.dart';
+import 'services/companion.dart';
 import 'services/installer.dart';
 import 'services/native_bridge.dart';
 import 'services/esde.dart';
@@ -21,6 +24,7 @@ class AppServices {
     required this.rommStore,
   })  : installer = Installer(settings),
         updater = AppUpdater(settings),
+        companion = CompanionController(settings),
         pc = PcLibrary(settings) {
     session = RommSession(rommStore, () => catalog);
     downloads = RomDownloadQueue(session);
@@ -32,6 +36,9 @@ class AppServices {
   final Installer installer;
   final AppUpdater updater;
 
+  /// Android two-screen devices: the companion screen on the second display.
+  final CompanionController companion;
+
   /// Windows: installed Steam, GOG and Epic games.
   final PcLibrary pc;
 
@@ -41,7 +48,23 @@ class AppServices {
   late final RommSession session;
   late final RomDownloadQueue downloads;
 
-  Catalog get catalog => loaded.catalog;
+  Catalog get catalog => loaded.catalog..userEmulators = _userEmulators;
+
+  List<UserEmulator> _userEmulators = const [];
+
+  /// Adds, replaces (same id) or, with [remove], deletes an emulator the
+  /// user added. Per-console and per-game picks of a removed one fall back
+  /// to automatic.
+  Future<void> saveUserEmulator(UserEmulator u, {bool remove = false}) async {
+    final list = [..._userEmulators.where((x) => x.id != u.id), if (!remove) u];
+    await settings.setUserEmulators(list);
+    _userEmulators = list;
+    if (remove) {
+      for (final c in catalog.consoles) {
+        if (settings.emulatorFor(c.id) == u.id) await settings.setEmulatorFor(c.id, null);
+      }
+    }
+  }
   UserFileImporter get importer => UserFileImporter(catalog, settings);
 
   static Future<AppServices> start() async {
@@ -51,6 +74,9 @@ class AppServices {
     store.esdeRomsRoot = await EsDe.romDirectory();
     final service = CatalogService();
     final s = AppServices._(loaded: await service.load(), settings: settings, catalogService: service, rommStore: store);
+    s._userEmulators = settings.userEmulators;
+    await s.downloads.restoreHistory();
+    unawaited(s.companion.start());
     await s.updater.init();
     final cfg = await store.config();
     if (cfg != null) s.session.use(RommClient(cfg));

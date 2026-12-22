@@ -7,6 +7,7 @@ import 'package:console_cabinet/romm/romm_models.dart';
 import 'package:console_cabinet/romm/romm_store.dart';
 import 'package:console_cabinet/services/app_updater.dart';
 import 'package:console_cabinet/services/file_validators.dart';
+import 'package:console_cabinet/ui/svg_css.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -72,10 +73,63 @@ void main() {
           .hasMatch('xemu-0.8.141-dbg-windows-x86_64.zip'), isFalse);
     });
 
+    test('consoles sort by name or launch year', () {
+      final byName = sortConsoles(catalog.consoles, ConsoleSort.name).map((c) => c.name.toLowerCase()).toList();
+      expect(byName, [...byName]..sort());
+      final byYear = sortConsoles(catalog.consoles, ConsoleSort.year);
+      expect(byYear.first.id, 'atari2600');
+      for (var i = 1; i < byYear.length; i++) {
+        expect(byYear[i].year! >= byYear[i - 1].year!, isTrue, reason: byYear[i].id);
+      }
+      expect(catalog.consoles.every((c) => c.year != null), isTrue);
+    });
+
+    test('user-added emulators join the console and launch', () {
+      final wiiu = catalog.consoles.firstWhere((c) => c.id == 'wiiu');
+      final switch2 = catalog.consoles.firstWhere((c) => c.id == 'switch2');
+      final mine = UserEmulator(
+        id: 'user:test',
+        name: 'Future Emu',
+        os: HostOs.windows,
+        consoleIds: ['switch2'],
+        exe: r'C:\Emu\future.exe',
+        args: ['-f', '{rom}'],
+      );
+      catalog.userEmulators = [mine];
+      expect(catalog.emulatorsFor(switch2, HostOs.windows).map((e) => e.id), contains('user:test'));
+      expect(catalog.catalogEmulatorsFor(switch2, HostOs.windows).map((e) => e.id), isNot(contains('user:test')));
+      expect(catalog.launchFor('user:test', HostOs.windows)!.args, ['-f', '{rom}']);
+      expect(catalog.launchFor('user:test', HostOs.android), isNull);
+      expect(UserEmulator.fromJson(mine.toJson()).args, ['-f', '{rom}']);
+      // Wii U has an Android launch recipe now (ES-DE's Cemu rule).
+      expect(catalog.emulatorsFor(wiiu, HostOs.android), isNotEmpty);
+      expect(catalog.launchFor('cemu', HostOs.android), isNotNull);
+      catalog.userEmulators = const [];
+    });
+
+    test('two-screen consoles are flagged', () {
+      final dual = catalog.consoles.where((c) => c.dualScreen).map((c) => c.id).toSet();
+      expect(dual, {'ds', '3ds', 'wiiu'});
+    });
+
     test('user files carry no links', () {
       final raw = File('catalog/catalog.json').readAsStringSync();
       final j = jsonDecode(raw) as Map<String, dynamic>;
       expect(jsonEncode(j['user_files']).contains('http'), isFalse);
+    });
+  });
+
+  group('svg', () {
+    test('CSS classes become inline styles', () {
+      const svg = '<svg xmlns="http://www.w3.org/2000/svg"><defs><style>.a{fill:#f00}.a,.b{stroke:#0f0}'
+          '#x{fill:#00f}</style></defs><path class="a" d="M0 0"/><path class="b" d="M1 1"/>'
+          '<path id="x" class="a" style="opacity:0.5" d="M2 2"/></svg>';
+      final out = inlineSvgCss(svg);
+      expect(out.contains('<style'), isFalse);
+      expect(out, contains('class="a" d="M0 0" style="fill:#f00;stroke:#0f0"'));
+      expect(out, contains('class="b" d="M1 1" style="stroke:#0f0"'));
+      // id beats class, the element's own style wins over both.
+      expect(out, contains('style="fill:#00f;stroke:#0f0;opacity:0.5"'));
     });
   });
 
@@ -128,7 +182,32 @@ void main() {
       final legacy = parseRomPage([
         {'id': 2, 'fs_name': 'Other.iso'}
       ], 0);
-      expect(legacy.items.single.name, 'Other.iso');
+      // No metadata name: the title comes from the file name, not the file name itself.
+      expect(legacy.items.single.name, 'Other');
+    });
+
+    test('game titles, not file names', () {
+      expect(cleanGameTitle('Legend of Zelda, The - A Link to the Past (USA) [!].sfc', extension: 'sfc'),
+          'The Legend of Zelda - A Link to the Past');
+      expect(cleanGameTitle('Super_Mario_World (USA).sfc', extension: 'sfc'), 'Super Mario World');
+      expect(cleanGameTitle('Dr. Mario (World)'), 'Dr. Mario');
+      final unidentified = Rom.parse({
+        'id': 5,
+        'name': 'Pokemon - Emerald Version (USA, Europe).gba',
+        'fs_name': 'Pokemon - Emerald Version (USA, Europe).gba',
+        'is_unidentified': true,
+      });
+      expect(unidentified.name, 'Pokemon - Emerald Version');
+      final identified = Rom.parse({'id': 6, 'name': 'Metroid Prime', 'fs_name': 'GM8E01.rvz'});
+      expect(identified.name, 'Metroid Prime');
+    });
+
+    test('download history round-trips', () {
+      final rom = Rom.parse({'id': 7, 'name': 'Game', 'fs_name': 'Game (USA).zip', 'fs_size_bytes': 4096});
+      final back = Rom.fromHistoryJson(rom.toHistoryJson());
+      expect(back.id, 7);
+      expect(back.name, 'Game');
+      expect(back.fsNameNoExt, 'Game (USA)');
     });
 
     test('multi-file paths are relative to the rom folder', () {

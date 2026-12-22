@@ -205,6 +205,18 @@ class AppUpdater extends ChangeNotifier {
     final f = file;
     if (f == null) return;
     if (Platform.isAndroid) {
+      // Android refuses an update signed with a different key ("App not
+      // installed" / "package conflicts"). Say so plainly, and keep the APK
+      // where the user can install it after removing the old copy.
+      if (await NativeBridge.apkMatchesSignature(f.path) == false) {
+        final saved = await _keepInDownloads(f);
+        _set(UpdatePhase.failed,
+            msg: 'This update is signed with a different key than the Console Cabinet installed here, '
+                "so Android can't install it over the top. This happens once, after the release key changed. "
+                '${saved != null ? 'The update was saved to $saved. ' : ''}'
+                'Uninstall Console Cabinet, then install the new APK; updates after that install in place.');
+        return;
+      }
       final r = await OpenFilex.open(f.path, type: 'application/vnd.android.package-archive');
       if (r.type != ResultType.done) _set(UpdatePhase.failed, msg: r.message);
       return;
@@ -219,6 +231,20 @@ class AppUpdater extends ChangeNotifier {
       } catch (e) {
         _set(UpdatePhase.failed, msg: 'Could not install: $e');
       }
+    }
+  }
+
+  /// Copies the downloaded APK to the shared Download folder (it survives
+  /// uninstalling the app). Returns where it went, or null.
+  Future<String?> _keepInDownloads(File apk) async {
+    try {
+      final dir = Directory('/storage/emulated/0/Download');
+      if (!await dir.exists()) return null;
+      final dest = p.join(dir.path, p.basename(apk.path));
+      await apk.copy(dest);
+      return dest;
+    } catch (_) {
+      return null;
     }
   }
 

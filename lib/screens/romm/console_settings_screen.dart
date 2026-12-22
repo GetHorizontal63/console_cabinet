@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../models/catalog.dart';
 import '../../romm/romm_store.dart';
 import '../../services/game_launcher.dart';
+import '../../ui/add_emulator_dialog.dart';
 import '../../ui/cc_widgets.dart';
 import '../../ui/romm_widgets.dart';
 import '../../ui/shell.dart';
@@ -176,25 +177,35 @@ class _ConsoleSettingsScreenState extends State<ConsoleSettingsScreen> {
         header: 'Emulator',
         title: playing?.name ?? 'None for ${os.label}',
         subtitle: playing == null
-            ? 'No emulator in the catalog plays ${c.shortName} on ${os.label}.'
+            ? 'No built-in emulator plays ${c.shortName} on ${os.label} yet. Add your own below.'
             : chosen == null
-                ? 'Games start in ${playing.name} automatically.'
-                : 'Chosen here. Games start in ${playing.name}.',
+                ? 'Games start in ${playing.name} automatically. A game can use a different one from its page.'
+                : 'Chosen here. Games start in ${playing.name}. A game can use a different one from its page.',
         subtitleColor: playing == null ? Cc.warn : null,
-        child: emus.length < 2
-            ? null
-            : UnderlineTabs<String>(
-                size: 11,
-                items: [
-                  const TabItem('', 'Automatic'),
-                  for (final e in emus) TabItem(e.id, e.name),
-                ],
-                selected: chosen ?? '',
-                onSelected: (id) async {
-                  await services.settings.setEmulatorFor(c.id, id.isEmpty ? null : id);
-                  if (mounted) setState(() {});
-                },
-              ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          if (emus.length >= 2) ...[
+            UnderlineTabs<String>(
+              size: 11,
+              items: [
+                const TabItem('', 'Automatic'),
+                for (final e in emus) TabItem(e.id, e.name),
+              ],
+              selected: chosen != null && emus.any((e) => e.id == chosen) ? chosen : '',
+              onSelected: (id) async {
+                await services.settings.setEmulatorFor(c.id, id.isEmpty ? null : id);
+                if (mounted) setState(() {});
+              },
+            ),
+            const SizedBox(height: 10),
+          ],
+          CcButton('Add emulator', () async {
+            final u = await showAddEmulator(context, services, console: c);
+            if (u == null) return;
+            await services.saveUserEmulator(u);
+            await services.settings.setEmulatorFor(c.id, u.id);
+            if (mounted) setState(() {});
+          }, icon: Icons.add, height: 34, fontSize: 9.5),
+        ]),
       );
 
       if (wide) {

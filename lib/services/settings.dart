@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/catalog.dart';
+
 /// What Console Cabinet installed, so it can show versions and launch emulators.
 class InstalledRecord {
   InstalledRecord({required this.version, this.exePath});
@@ -70,6 +72,46 @@ class Settings {
   Future<void> setEmulatorFor(String consoleId, String? emulatorId) => emulatorId == null
       ? _prefs.remove('emu_for_$consoleId')
       : _prefs.setString('emu_for_$consoleId', emulatorId);
+
+  /// The emulator chosen for one game (RomM rom id), over the console's.
+  /// Null plays it with the console's emulator.
+  String? emulatorForGame(int romId) => _prefs.getString('emu_for_rom_$romId');
+  Future<void> setEmulatorForGame(int romId, String? emulatorId) => emulatorId == null
+      ? _prefs.remove('emu_for_rom_$romId')
+      : _prefs.setString('emu_for_rom_$romId', emulatorId);
+
+  /// Two-screen devices: whether the emulator gets the second screen for
+  /// this game (true), Console Cabinet's companion keeps it (false), or the
+  /// console decides (null: DS, 3DS and Wii U give it to the emulator).
+  bool? secondScreenForGame(int romId) => _prefs.getBool('dual_for_rom_$romId');
+  Future<void> setSecondScreenForGame(int romId, bool? v) =>
+      v == null ? _prefs.remove('dual_for_rom_$romId') : _prefs.setBool('dual_for_rom_$romId', v);
+
+  /// Emulators and apps the user added for consoles on this device.
+  List<UserEmulator> get userEmulators {
+    final raw = _prefs.getString('user_emulators');
+    if (raw == null) return const [];
+    try {
+      return (jsonDecode(raw) as List)
+          .whereType<Map>()
+          .map((m) => UserEmulator.fromJson(m.cast<String, dynamic>()))
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> setUserEmulators(List<UserEmulator> list) =>
+      _prefs.setString('user_emulators', jsonEncode([for (final u in list) u.toJson()]));
+
+  /// How console lists are ordered: A to Z by name (default) or by launch year.
+  ConsoleSort get consoleSort => ConsoleSort.byName(_prefs.getString('console_sort'));
+  Future<void> setConsoleSort(ConsoleSort v) => _prefs.setString('console_sort', v.name);
+
+  /// Android, two-screen devices: show Console Cabinet's companion screen
+  /// on the second display (and hand it to emulators for two-screen consoles).
+  bool get useSecondScreen => _prefs.getBool('second_screen') ?? true;
+  Future<void> setUseSecondScreen(bool v) => _prefs.setBool('second_screen', v);
 
   /// Windows: where each PC store lives (steam, gog, epic). Null until found or chosen.
   String? pcFolder(String store) => _prefs.getString('pc_folder_$store');

@@ -10,6 +10,10 @@ import 'package:ffi/ffi.dart';
 /// it, minimises with it and has no taskbar button of its own), and is moved
 /// over the play area. Full screen is the same window, borderless, covering
 /// the monitor.
+///
+/// Unless [showChrome] is on, the emulator's own menu bar, toolbar and status
+/// bar are cropped away: the window is made larger than the play area by its
+/// chrome and clipped to its render surface, so only the game shows.
 class WinDock {
   WinDock._();
 
@@ -39,6 +43,15 @@ class WinDock {
       int Function(int, Pointer<Utf16>, int)>('GetClassNameW');
   static final _foreground = _u.lookupFunction<Int32 Function(IntPtr), int Function(int)>('SetForegroundWindow');
   static final _showWindow = _u.lookupFunction<Int32 Function(IntPtr, Int32), int Function(int, int)>('ShowWindow');
+
+  static final _enumChildren = _u.lookupFunction<Int32 Function(IntPtr, Pointer<NativeFunction<_EnumProc>>, IntPtr),
+      int Function(int, Pointer<NativeFunction<_EnumProc>>, int)>('EnumChildWindows');
+  static final _getClientRect =
+      _u.lookupFunction<Int32 Function(IntPtr, Pointer<Int32>), int Function(int, Pointer<Int32>)>('GetClientRect');
+  static final _setWindowRgn =
+      _u.lookupFunction<Int32 Function(IntPtr, IntPtr, Int32), int Function(int, int, int)>('SetWindowRgn');
+  static final _createRectRgn = DynamicLibrary.open('gdi32.dll').lookupFunction<
+      IntPtr Function(Int32, Int32, Int32, Int32), int Function(int, int, int, int)>('CreateRectRgn');
 
   static final _asyncKey = _u.lookupFunction<Int16 Function(Int32), int Function(int)>('GetAsyncKeyState');
 
@@ -93,6 +106,71 @@ class WinDock {
     } finally {
       calloc.free(buf);
     }
+  }
+
+  static List<int> _children(int hwnd) {
+    _found.clear();
+    _enumChildren(hwnd, Pointer.fromFunction<_EnumProc>(_collect, 0), 0);
+    return List.of(_found);
+  }
+
+  /// Client area on screen: the window minus its border and Win32 menu bar.
+  static (int, int, int, int)? _clientRect(int hwnd) {
+    final r = calloc<Int32>(4);
+    try {
+      if (_getClientRect(hwnd, r) == 0) return null;
+      final w = r[2], h = r[3];
+      r[0] = 0;
+      r[1] = 0;
+      _clientToScreen(hwnd, r);
+      return (r[0], r[1], r[0] + w, r[1] + h);
+    } finally {
+      calloc.free(r);
+    }
+  }
+
+  /// When true the emulator's menus and toolbars stay visible.
+  static bool showChrome = false;
+
+  /// How far the render surface sits inside [hwnd]'s window rect:
+  /// (left, top, right, bottom). The surface is the innermost visible child
+  /// window covering at least half the client area (Qt, wx and Avalonia
+  /// emulators render into one), else the client area itself.
+  static (int, int, int, int) _insets(int hwnd) {
+    if (showChrome) return (0, 0, 0, 0);
+    final win = _rect(hwnd);
+    final client = _clientRect(hwnd);
+    if (win == null || client == null) return (0, 0, 0, 0);
+    final clientArea = (client.$3 - client.$1) * (client.$4 - client.$2);
+    if (clientArea <= 0) return (0, 0, 0, 0);
+    var surface = client;
+    var surfaceArea = clientArea;
+    for (final c in _children(hwnd)) {
+      if (_isVisible(c) == 0) continue;
+      final r = _rect(c);
+      if (r == null) continue;
+      final area = (r.$3 - r.$1) * (r.$4 - r.$2);
+      if (area * 2 < clientArea || area > surfaceArea) continue;
+      if (r.$1 < client.$1 || r.$2 < client.$2 || r.$3 > client.$3 || r.$4 > client.$4) continue;
+      surface = r;
+      surfaceArea = area;
+    }
+    final l = surface.$1 - win.$1, t = surface.$2 - win.$2;
+    final r = win.$3 - surface.$3, b = win.$4 - surface.$4;
+    if (l < 0 || t < 0 || r < 0 || b < 0) return (0, 0, 0, 0);
+    return (l, t, r, b);
+  }
+
+  static final Map<int, (int, int, int, int)> _clipped = {};
+
+  /// Clips [hwnd] to the rectangle inside its chrome; null removes the clip.
+  static void _clip(int hwnd, (int, int, int, int) ins, int w, int h) {
+    final key = (ins.$1, ins.$2, w, h);
+    if (_clipped[hwnd] == key) return;
+    _clipped[hwnd] = key;
+    final none = ins == (0, 0, 0, 0);
+    // The system owns the region once set and frees the old one.
+    _setWindowRgn(hwnd, none ? 0 : _createRectRgn(ins.$1, ins.$2, ins.$1 + w, ins.$2 + h), 1);
   }
 
   static (int, int, int, int)? _rect(int hwnd) {
@@ -168,7 +246,15 @@ class WinDock {
 
   static (int, int, int, int)? _last;
 
-  static void _place(int hwnd, int x, int y, int w, int h, {bool force = false}) {
+  /// Shows the render surface of [hwnd] at (x, y, w, h), its chrome pushed
+  /// outside that box and clipped off.
+  static void _place(int hwnd, int x, int y, int w, int h) {
+    final ins = _insets(hwnd);
+    _clip(hwnd, ins, w, h);
+    _move(hwnd, x - ins.$1, y - ins.$2, w + ins.$1 + ins.$3, h + ins.$2 + ins.$4);
+  }
+
+  static void _move(int hwnd, int x, int y, int w, int h, {bool force = false}) {
     final next = (x, y, w, h);
     final now = _rect(hwnd);
     if (!force && _last == next && now != null && now == (x, y, x + w, y + h)) return;
@@ -203,7 +289,10 @@ class WinDock {
   static void focus(int hwnd) => _foreground(hwnd);
 
   /// Forget cached placement, e.g. after switching modes.
-  static void reset() => _last = null;
+  static void reset() {
+    _last = null;
+    _clipped.clear();
+  }
 
   /// Hands focus back to Console Cabinet.
   static void focusApp() {

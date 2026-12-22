@@ -12,7 +12,10 @@ import '../../ui/theme.dart';
 /// Search across every supported console in the RomM library.
 /// Ported from romm_to_esde_downloader's SearchScreen.
 class SearchScreen extends StatefulWidget {
-  const SearchScreen({super.key});
+  const SearchScreen({super.key, this.initial = ''});
+
+  /// Search text to start with, e.g. a related game's name.
+  final String initial;
 
   @override
   State<SearchScreen> createState() => _SearchScreenState();
@@ -25,6 +28,17 @@ class _SearchScreenState extends State<SearchScreen> {
   bool _loading = false;
   String? _error;
   int _gen = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initial.trim().length >= 2) {
+      _q.text = widget.initial;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _search(widget.initial.trim(), ++_gen);
+      });
+    }
+  }
 
   @override
   void dispose() {

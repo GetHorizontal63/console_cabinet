@@ -16,6 +16,8 @@ import '../ui/theme.dart';
 /// (21:9 and up) the game sits to the left and the details and controls run
 /// down the right. Full screen: the emulator covers the monitor, borderless.
 /// F11 switches between the two, even while the game has focus.
+/// The emulator's menu bar, toolbar and status bar are cropped off unless
+/// the player asks for them (to reach save states or emulator settings).
 class PlayScreen extends StatefulWidget {
   const PlayScreen({super.key, required this.game});
   final RunningGame game;
@@ -51,6 +53,7 @@ class _PlayScreenState extends State<PlayScreen> {
     if (_started) return;
     _started = true;
     _full = context.services.settings.playFullscreen;
+    WinDock.showChrome = false;
     WinDock.pressed(WinDock.vkF11); // clear a stale press
     widget.game.process.exitCode.then((_) {
       _exited = true;
@@ -65,6 +68,7 @@ class _PlayScreenState extends State<PlayScreen> {
   void dispose() {
     _timer?.cancel();
     if (!_exited) widget.game.process.kill();
+    WinDock.showChrome = false;
     WinDock.reset();
     WinDock.focusApp();
     super.dispose();
@@ -102,6 +106,14 @@ class _PlayScreenState extends State<PlayScreen> {
     setState(() => _full = v);
     WinDock.reset();
     context.services.settings.setPlayFullscreen(v);
+    final h = _hwnd;
+    if (h != null) WinDock.focus(h);
+  }
+
+  void _setChrome(bool v) {
+    if (v == WinDock.showChrome) return;
+    setState(() => WinDock.showChrome = v);
+    WinDock.reset();
     final h = _hwnd;
     if (h != null) WinDock.focus(h);
   }
@@ -175,7 +187,7 @@ class _PlayScreenState extends State<PlayScreen> {
         height: strip,
         child: Center(
           child: SizedBox(
-            width: math.max(size.width, 520),
+            width: math.max(size.width, 620),
             child: Row(children: [
               Expanded(child: _emuLine()),
               ..._controls(),
@@ -209,6 +221,7 @@ class _PlayScreenState extends State<PlayScreen> {
                 _fact('Emulator', widget.game.emulator.name),
                 _fact('Time', _elapsed),
                 _fact('View', _full ? 'Full screen' : 'Windowed'),
+                _fact('Menus', WinDock.showChrome ? 'Emulator menus shown' : 'Hidden'),
                 const Spacer(),
                 const SectionRule('View'),
                 const SizedBox(height: 12),
@@ -220,6 +233,10 @@ class _PlayScreenState extends State<PlayScreen> {
                 const SizedBox(height: 8),
                 Text('F11 switches view while you play.', style: CcType.body(12, color: Cc.faint)),
                 const SizedBox(height: 20),
+                CcButton(WinDock.showChrome ? 'Hide emulator menus' : 'Show emulator menus',
+                    () => _setChrome(!WinDock.showChrome),
+                    kind: CcButtonKind.outline, icon: Icons.menu, expand: true),
+                const SizedBox(height: 10),
                 CcButton('Stop game', _stop, icon: Icons.stop, expand: true),
               ]),
             ),
@@ -244,6 +261,9 @@ class _PlayScreenState extends State<PlayScreen> {
       maxLines: 1, overflow: TextOverflow.ellipsis, style: CcType.kicker(10, color: Cc.dim));
 
   List<Widget> _controls() => [
+        CcButton('Menus', () => _setChrome(!WinDock.showChrome),
+            icon: Icons.menu, selected: WinDock.showChrome),
+        const SizedBox(width: 10),
         CcButton(_full ? 'Windowed' : 'Full screen', () => _setFull(!_full),
             icon: _full ? Icons.fullscreen_exit : Icons.fullscreen),
         const SizedBox(width: 10),

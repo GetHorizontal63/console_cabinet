@@ -30,7 +30,7 @@ void openConsole(BuildContext context, Console c) => push(context, ConsoleGamesS
 
 void openConsoleSettings(BuildContext context, Console c) => push(context, ConsoleSettingsScreen(consoleId: c.id));
 
-void openSearch(BuildContext context) => push(context, const SearchScreen());
+void openSearch(BuildContext context, [String initial = '']) => push(context, SearchScreen(initial: initial));
 
 bool _askedNotifications = false;
 

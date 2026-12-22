@@ -229,6 +229,180 @@ class RomFile {
   final String relPath;
 }
 
+/// A game IGDB links to this one: a remake, port, DLC or similar game.
+class RelatedGame {
+  RelatedGame(this.name, this.coverUrl);
+  final String name;
+  final String? coverUrl;
+}
+
+/// A note on a ROM, the user's own or one another user made public.
+class RomNote {
+  RomNote(this.author, this.text, {this.title});
+  final String author;
+  final String? title;
+  final String text;
+}
+
+/// Everything beyond the basics that RomM's metadata sources give for a
+/// game. Only the detail endpoint (/api/roms/{id}) fills most of it.
+class RomExtras {
+  const RomExtras({
+    this.youtubeId,
+    this.manual,
+    this.players,
+    this.gameModes = const [],
+    this.perspectives = const [],
+    this.themes = const [],
+    this.companies = const [],
+    this.franchises = const [],
+    this.collections = const [],
+    this.ageRatings = const [],
+    this.altNames = const [],
+    this.related = const {},
+    this.hltb = const [],
+    this.notes = const [],
+  });
+
+  static const empty = RomExtras();
+
+  final String? youtubeId;
+
+  /// The manual (PDF) path or URL, when a metadata source supplied one.
+  final String? manual;
+  final String? players;
+  final List<String> gameModes;
+  final List<String> perspectives;
+  final List<String> themes;
+  final List<String> companies;
+  final List<String> franchises;
+  final List<String> collections;
+  final List<String> ageRatings;
+  final List<String> altNames;
+
+  /// Heading ('Remakes', 'Similar games' …) → games.
+  final Map<String, List<RelatedGame>> related;
+
+  /// HowLongToBeat: (label, hours).
+  final List<(String, double)> hltb;
+  final List<RomNote> notes;
+
+  /// Names out of a list of strings or of {name: …} objects.
+  static List<String> _names(Object? v) {
+    if (v is! List) return const [];
+    final out = <String>[];
+    for (final e in v) {
+      final n = e is Map ? (e['name'] ?? e['company']?['name'] ?? e['rating'] ?? e['title']) : e;
+      final str = n?.toString().trim() ?? '';
+      if (str.isNotEmpty && !out.contains(str)) out.add(str);
+    }
+    return out;
+  }
+
+  static List<String> _pick(Map<String, dynamic>? a, Map<String, dynamic>? b, String k) {
+    final x = _names(a?[k]);
+    return x.isNotEmpty ? x : _names(b?[k]);
+  }
+
+  static String? _cover(Object? v) {
+    if (v is! String || v.isEmpty) return null;
+    var u = v.startsWith('//') ? 'https:$v' : v;
+    u = u.replaceAll(RegExp(r't_(thumb|micro|cover_small)'), 't_cover_big');
+    return u;
+  }
+
+  static const _relatedKeys = [
+    ('remakes', 'Remakes'), ('remasters', 'Remasters'), ('ports', 'Ports'),
+    ('expanded_games', 'Expanded editions'), ('expansions', 'Expansions'), ('dlcs', 'DLC'),
+    ('similar_games', 'Similar games'),
+  ];
+
+  static double? _hours(Object? v) {
+    final n = v is num ? v.toDouble() : (v is String ? double.tryParse(v) : null);
+    if (n == null || n <= 0) return null;
+    // HowLongToBeat answers in seconds; RomM passes that through, older builds stored hours.
+    return n > 500 ? n / 3600 : n;
+  }
+
+  factory RomExtras.parse(Map<String, dynamic> o) {
+    final meta = _obj(o['metadatum']);
+    final igdb = _obj(o['igdb_metadata']);
+    final moby = _obj(o['moby_metadata']);
+    final ss = _obj(o['ss_metadata']);
+    final lb = _obj(o['launchbox_metadata']);
+    final hl = _obj(o['hltb_metadata']);
+
+    final related = <String, List<RelatedGame>>{};
+    for (final (k, label) in _relatedKeys) {
+      final games = _objs(igdb?[k])
+          .map((g) => RelatedGame(_str(g, 'name') ?? '', _cover(g['cover_url'])))
+          .where((g) => g.name.isNotEmpty)
+          .toList();
+      if (games.isNotEmpty) related[label] = games;
+    }
+
+    final hltb = <(String, double)>[];
+    for (final (keys, label) in [
+      (['main_story', 'main', 'comp_main'], 'Main story'),
+      (['main_plus_extra', 'main_extra', 'comp_plus'], 'Main + extras'),
+      (['completionist', 'comp_100'], 'Completionist'),
+    ]) {
+      for (final k in keys) {
+        final h = _hours(hl?[k]);
+        if (h != null) {
+          hltb.add((label, h));
+          break;
+        }
+      }
+    }
+
+    final notes = <RomNote>[];
+    for (final n in [..._objs(o['user_notes']), ..._objs(o['all_user_notes']), ..._objs(o['notes'])]) {
+      final text = _nonBlank(_str(n, 'note_raw_markdown') ?? _str(n, 'content') ?? _str(n, 'raw_markdown'));
+      if (text == null) continue;
+      final author = _str(n, 'user__username') ?? _str(n, 'username') ?? _str(_obj(n['user']), 'username') ?? '';
+      if (notes.any((x) => x.text == text && x.author == author)) continue;
+      notes.add(RomNote(author, text, title: _nonBlank(_str(n, 'title'))));
+    }
+    final own = _nonBlank(_str(_obj(o['rom_user']), 'note_raw_markdown'));
+    if (own != null && !notes.any((x) => x.text == own)) notes.insert(0, RomNote('', own));
+
+    final players = _nonBlank(_str(meta, 'player_count')) ??
+        _nonBlank(_str(ss, 'player_count')) ??
+        _nonBlank(_str(lb, 'max_players'));
+
+    return RomExtras(
+      youtubeId: _nonBlank(_str(igdb, 'youtube_video_id')) ?? _nonBlank(_str(lb, 'youtube_video_id')),
+      manual: _nonBlank(_str(o, 'path_manual')) ?? _nonBlank(_str(o, 'url_manual')),
+      players: players,
+      gameModes: _pick(meta, igdb, 'game_modes'),
+      perspectives: _names(igdb?['player_perspectives']),
+      themes: _names(igdb?['themes']),
+      companies: _pick(meta, igdb, 'companies').isNotEmpty ? _pick(meta, igdb, 'companies') : _names(moby?['companies']),
+      franchises: _pick(meta, igdb, 'franchises'),
+      collections: _pick(meta, igdb, 'collections'),
+      ageRatings: _pick(meta, igdb, 'age_ratings'),
+      altNames: _names(igdb?['alternative_names']).isNotEmpty
+          ? _names(igdb?['alternative_names'])
+          : _names(ss?['alternative_names']),
+      related: related,
+      hltb: hltb,
+      notes: notes,
+    );
+  }
+
+  bool get hasFacts =>
+      players != null ||
+      gameModes.isNotEmpty ||
+      perspectives.isNotEmpty ||
+      companies.isNotEmpty ||
+      franchises.isNotEmpty ||
+      collections.isNotEmpty ||
+      ageRatings.isNotEmpty ||
+      altNames.isNotEmpty ||
+      themes.isNotEmpty;
+}
+
 class Rom {
   Rom({
     required this.id,
@@ -257,6 +431,7 @@ class Rom {
     this.files = const [],
     this.screenshots = const [],
     this.siblingIds = const [],
+    this.extras = RomExtras.empty,
   });
 
   static const _metadataIds = [
@@ -342,6 +517,7 @@ class Rom {
       files: files,
       screenshots: _strList(o, 'merged_screenshots'),
       siblingIds: _objs(o['sibling_roms']).map((s) => _int(s, 'id')).whereType<int>().toList(),
+      extras: RomExtras.parse(o),
     );
   }
 
@@ -377,6 +553,7 @@ class Rom {
 
   /// Other versions RomM itself considers the same game on this platform.
   final List<int> siblingIds;
+  final RomExtras extras;
 
   Rom withUser(RomUserProps u) => Rom(
         id: id,
@@ -405,6 +582,7 @@ class Rom {
         files: files,
         screenshots: screenshots,
         siblingIds: siblingIds,
+        extras: extras,
       );
 }
 

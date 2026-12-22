@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../models/catalog.dart';
 import '../../romm/game_keys.dart';
@@ -712,54 +714,177 @@ class _View {
 
   List<Widget> _about(BuildContext context, double side, {required bool mobile}) {
     final s = context.romm;
+    final x = rom.extras;
     final hasGenres = rom.genres.isNotEmpty;
+    final links = <Widget>[
+      if (x.youtubeId != null)
+        CcButton('Watch trailer', () => _open('https://www.youtube.com/watch?v=${x.youtubeId}'),
+            icon: Icons.play_circle_outline, height: 38, fontSize: 10),
+      if (x.manual != null && s.client?.resolveAsset(x.manual) != null)
+        CcButton('Open manual', () => _open(s.client!.resolveAsset(x.manual)!),
+            icon: Icons.menu_book_outlined, height: 38, fontSize: 10),
+    ];
     final out = <Widget>[];
-    if (hasGenres || rom.screenshots.isNotEmpty || rom.files.length > 1) {
+    if (hasGenres || x.hasFacts || links.isNotEmpty || x.hltb.isNotEmpty || rom.screenshots.isNotEmpty || rom.files.length > 1) {
       out.addAll([
         SizedBox(height: mobile ? 36 : 60),
         SectionRule('About', size: mobile ? 11.5 : 13),
         SizedBox(height: mobile ? 20 : 34),
       ]);
     }
+    Widget pad(Widget c) => Padding(padding: EdgeInsets.symmetric(horizontal: side), child: c);
     if (hasGenres) {
-      out.add(Padding(
-        padding: EdgeInsets.symmetric(horizontal: side),
-        child: Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final g in rom.genres)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-              decoration: BoxDecoration(border: Border.all(color: Cc.fgA(0.2))),
-              child: Text(g.toUpperCase(), style: CcType.label(9.5, color: Cc.fg)),
-            ),
-        ]),
-      ));
+      out.add(pad(Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final g in [...rom.genres, ...x.themes.where((t) => !rom.genres.contains(t))])
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            decoration: BoxDecoration(border: Border.all(color: Cc.fgA(0.2))),
+            child: Text(g.toUpperCase(), style: CcType.label(9.5, color: Cc.fg)),
+          ),
+      ])));
+    }
+    if (links.isNotEmpty) {
+      out.addAll([const SizedBox(height: 20), pad(Wrap(spacing: 10, runSpacing: 10, children: links))]);
+    }
+    final facts = <(String, String)>[
+      if (x.players != null) ('Players', x.players!),
+      if (x.gameModes.isNotEmpty) ('Modes', x.gameModes.join(', ')),
+      if (x.perspectives.isNotEmpty) ('Perspective', x.perspectives.join(', ')),
+      if (x.companies.isNotEmpty) ('Made by', x.companies.take(4).join(', ')),
+      if (rom.releaseEpoch != null) ('Released', _date(rom.releaseEpoch!)),
+      if (x.franchises.isNotEmpty) ('Franchise', x.franchises.join(', ')),
+      if (x.collections.isNotEmpty) ('Series', x.collections.take(3).join(', ')),
+      if (x.ageRatings.isNotEmpty) ('Rated', x.ageRatings.take(4).join(' · ')),
+      if (rom.regions.length > 1) ('Regions', rom.regions.join(', ')),
+      if (x.altNames.isNotEmpty) ('Also known as', x.altNames.take(4).join(' · ')),
+    ];
+    if (facts.isNotEmpty) {
+      out.addAll([
+        const SizedBox(height: 28),
+        pad(LayoutBuilder(builder: (context, c) {
+          final cols = mobile ? 1 : (c.maxWidth >= 1100 ? 3 : 2);
+          final cw = (c.maxWidth - (cols - 1) * 40) / cols;
+          return Wrap(spacing: 40, runSpacing: 14, children: [
+            for (final (k, v) in facts)
+              SizedBox(
+                width: cw,
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  SizedBox(
+                    width: mobile ? 100 : 120,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(k.toUpperCase(), style: CcType.kicker(9.5, color: Cc.faint)),
+                    ),
+                  ),
+                  Expanded(child: Text(v, style: CcType.body(mobile ? 12 : 13, color: Cc.text))),
+                ]),
+              ),
+          ]);
+        })),
+      ]);
+    }
+    if (x.hltb.isNotEmpty) {
+      out.addAll([
+        const SizedBox(height: 28),
+        pad(BlockHeader('How long to beat')),
+        const SizedBox(height: 12),
+        pad(Wrap(spacing: 28, runSpacing: 12, children: [
+          for (final (label, h) in x.hltb)
+            Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(h >= 10 ? '${h.round()} h' : '${h.toStringAsFixed(1)} h', style: CcType.display(mobile ? 24 : 30)),
+              Text(label.toUpperCase(), style: CcType.kicker(9.5, color: Cc.dim)),
+            ]),
+        ])),
+      ]);
     }
     if (rom.screenshots.isNotEmpty) {
-      final h = mobile ? 140.0 : 200.0;
+      final h = mobile ? 150.0 : 260.0;
+      final shots = [for (final p in rom.screenshots) s.client?.resolveAsset(p)];
       out.addAll([
-        const SizedBox(height: 24),
+        const SizedBox(height: 28),
+        pad(BlockHeader('Screenshots · ${shots.length}')),
+        const SizedBox(height: 12),
         SizedBox(
           height: h,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: EdgeInsets.symmetric(horizontal: side),
-            itemCount: rom.screenshots.length,
+            itemCount: shots.length,
             separatorBuilder: (_, _) => const SizedBox(width: 12),
-            itemBuilder: (_, i) => Container(
-              decoration: BoxDecoration(border: Border.all(color: Cc.lineFaint)),
-              child: AspectRatio(
-                aspectRatio: 16 / 10,
-                child: RommImage(s.client?.resolveAsset(rom.screenshots[i]), placeholder: ColoredBox(color: Cc.raised)),
+            itemBuilder: (context, i) => MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: GestureDetector(
+                onTap: () => _gallery(context, shots, i),
+                child: Container(
+                  decoration: BoxDecoration(border: Border.all(color: Cc.lineFaint)),
+                  child: AspectRatio(
+                    aspectRatio: 16 / 10,
+                    child: RommImage(shots[i], placeholder: ColoredBox(color: Cc.raised)),
+                  ),
+                ),
               ),
             ),
           ),
         ),
       ]);
     }
+    for (final MapEntry(key: label, value: games) in x.related.entries) {
+      final w = mobile ? 96.0 : 132.0;
+      out.addAll([
+        const SizedBox(height: 28),
+        pad(BlockHeader('$label · ${games.length}')),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: w * 4 / 3 + 40,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: EdgeInsets.symmetric(horizontal: side),
+            itemCount: games.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 14),
+            itemBuilder: (context, i) => MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: GestureDetector(
+                onTap: () => openSearch(context, games[i].name),
+                child: SizedBox(
+                  width: w,
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    SizedBox(width: w, height: w * 4 / 3, child: CoverArt(games[i].coverUrl, title: games[i].name)),
+                    const SizedBox(height: 8),
+                    Text(games[i].name, maxLines: 2, overflow: TextOverflow.ellipsis, style: CcType.body(11, color: Cc.text)),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ]);
+    }
+    if (x.notes.isNotEmpty) {
+      out.addAll([
+        const SizedBox(height: 28),
+        pad(BlockHeader('Notes · ${x.notes.length}')),
+        const SizedBox(height: 12),
+        for (final n in x.notes)
+          Padding(
+            padding: EdgeInsets.fromLTRB(side, 0, side, 12),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(color: Cc.panel, border: Border.all(color: Cc.lineFaint)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text([n.author.isEmpty ? 'Your note' : n.author, if (n.title != null) n.title!].join(' · ').toUpperCase(),
+                    style: CcType.kicker(9.5, color: Cc.accent)),
+                const SizedBox(height: 8),
+                SelectableText(n.text, style: CcType.body(mobile ? 12 : 13, color: Cc.text)),
+              ]),
+            ),
+          ),
+      ]);
+    }
     if (rom.files.length > 1) {
       out.addAll([
         const SizedBox(height: 28),
-        Padding(padding: EdgeInsets.symmetric(horizontal: side), child: BlockHeader('Files · ${rom.files.length}')),
+        pad(BlockHeader('Files · ${rom.files.length}')),
         const SizedBox(height: 10),
         for (final f in rom.files)
           Padding(
@@ -773,6 +898,107 @@ class _View {
       ]);
     }
     return out;
+  }
+
+  static const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  String _date(int epochSec) {
+    final d = DateTime.fromMillisecondsSinceEpoch(epochSec * 1000, isUtc: true);
+    return '${d.day} ${_months[d.month - 1]} ${d.year}';
+  }
+
+  Future<void> _open(String url) async {
+    if (!await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication)) {
+      state._set(() => state._toast = "Couldn't open $url");
+    }
+  }
+
+  /// Full-window screenshot viewer; arrows, swipe or keys to move, Esc to close.
+  void _gallery(BuildContext context, List<String?> shots, int start) {
+    showDialog<void>(
+      context: context,
+      barrierColor: const Color(0xF2000000),
+      builder: (ctx) => _Gallery(shots: shots, start: start),
+    );
+  }
+}
+
+class _Gallery extends StatefulWidget {
+  const _Gallery({required this.shots, required this.start});
+  final List<String?> shots;
+  final int start;
+
+  @override
+  State<_Gallery> createState() => _GalleryState();
+}
+
+class _GalleryState extends State<_Gallery> {
+  late final _pages = PageController(initialPage: widget.start);
+  late int _i = widget.start;
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  void _go(int d) {
+    final n = widget.shots.length;
+    final next = (_i + d) % n;
+    _pages.animateToPage(next < 0 ? next + n : next, duration: const Duration(milliseconds: 260), curve: Curves.easeOutCubic);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final n = widget.shots.length;
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _go(-1),
+        const SingleActivator(LogicalKeyboardKey.arrowRight): () => _go(1),
+      },
+      child: Focus(
+        autofocus: true,
+        child: Stack(children: [
+          Positioned.fill(
+            child: PageView.builder(
+              controller: _pages,
+              itemCount: n,
+              onPageChanged: (i) => setState(() => _i = i),
+              itemBuilder: (_, i) => Padding(
+                padding: const EdgeInsets.fromLTRB(80, 70, 80, 70),
+                child: InteractiveViewer(
+                  child: RommImage(widget.shots[i], fit: BoxFit.contain, placeholder: const SizedBox.shrink()),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            top: 24,
+            left: 32,
+            child: Text('${_i + 1} / $n', style: CcType.kicker(12, color: Cc.dim)),
+          ),
+          Positioned(
+            top: 16,
+            right: 24,
+            child: CcIconBox(Icons.close, () => Navigator.of(context).pop(), tooltip: 'Close', size: 44),
+          ),
+          if (n > 1) ...[
+            Positioned(
+              left: 20,
+              top: 0,
+              bottom: 0,
+              child: Center(child: CcIconBox(Icons.chevron_left, () => _go(-1), tooltip: 'Previous', size: 44)),
+            ),
+            Positioned(
+              right: 20,
+              top: 0,
+              bottom: 0,
+              child: Center(child: CcIconBox(Icons.chevron_right, () => _go(1), tooltip: 'Next', size: 44)),
+            ),
+          ],
+        ]),
+      ),
+    );
   }
 }
 

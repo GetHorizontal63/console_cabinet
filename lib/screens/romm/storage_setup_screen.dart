@@ -53,7 +53,7 @@ class _StorageSetupScreenState extends State<StorageSetupScreen> {
           const SizedBox(width: 14),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('ROMS FOLDER', style: CcType.label(10, color: Cc.mute)),
+              TrackedText('ROMS FOLDER', style: CcType.label(10, color: Cc.mute)),
               const SizedBox(height: 4),
               Text(chosen ? s.store.romsRoot : 'Not selected',
                   style: CcType.title(wide ? 14 : 12.5), maxLines: 2, overflow: TextOverflow.ellipsis),
@@ -78,7 +78,7 @@ class _StorageSetupScreenState extends State<StorageSetupScreen> {
             child: Row(children: [
               ConsoleIcon(c, size: 22),
               const SizedBox(width: 12),
-              Expanded(child: Text(c.shortName.toUpperCase(), style: CcType.label(11, color: Cc.fg))),
+              Expanded(child: TrackedText(c.shortName.toUpperCase(), style: CcType.label(11, color: Cc.fg))),
               Flexible(
                 flex: 2,
                 child: Text(s.folderFor(c),

@@ -159,7 +159,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
       Row(children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(mobile ? 'ALLOW SELF-SIGNED CERTIFICATE' : 'ALLOW A SELF-SIGNED CERTIFICATE',
+            TrackedText(mobile ? 'ALLOW SELF-SIGNED CERTIFICATE' : 'ALLOW A SELF-SIGNED CERTIFICATE',
                 style: CcType.label(mobile ? 10.5 : 11, color: Cc.fg)),
             const SizedBox(height: 2),
             Text(mobile ? 'Only for this server' : 'Only for this server, for HTTPS on your own network',
@@ -212,10 +212,10 @@ class _ConnectScreenState extends State<ConnectScreen> {
               Align(alignment: Alignment.topLeft, child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 500),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Text('CONNECT TO YOUR', style: CcType.kicker(13, color: Cc.fg)),
+                  TrackedText('CONNECT TO YOUR', style: CcType.kicker(13, color: Cc.fg)),
                   const SizedBox(height: 8),
                   Row(children: [
-                    Flexible(child: Text('ROMM SERVER', style: CcType.display(50))),
+                    Flexible(child: TrackedText('ROMM SERVER', style: CcType.display(50))),
                     const SizedBox(width: 14),
                     const TargetDot(),
                   ]),
@@ -245,10 +245,10 @@ class _ConnectScreenState extends State<ConnectScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(18, 16, 18, 0),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text('CONNECT TO YOUR', style: CcType.kicker(10, color: Cc.fg)),
+              TrackedText('CONNECT TO YOUR', style: CcType.kicker(10, color: Cc.fg)),
               const SizedBox(height: 6),
               Row(children: [
-                Flexible(child: Text('ROMM SERVER', style: CcType.display(30))),
+                Flexible(child: TrackedText('ROMM SERVER', style: CcType.display(30))),
                 const SizedBox(width: 10),
                 const TargetDot(size: 12),
               ]),

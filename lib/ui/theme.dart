@@ -177,7 +177,11 @@ class AppearanceController extends ChangeNotifier {
 /// bold uppercase labels, regular body copy. Callers upper-case the text.
 class CcType {
   static TextStyle _m(double size, FontWeight w, {double spacing = 0, required Color color, double? height}) =>
-      GoogleFonts.montserrat(fontSize: size, fontWeight: w, letterSpacing: spacing, color: color, height: height);
+      GoogleFonts.montserrat(fontSize: size, fontWeight: w, letterSpacing: spacing, color: color, height: height)
+          // Split extra line height evenly above and below the glyphs, so text
+          // sits in the middle of its box: next to icons and dots, in buttons,
+          // and with the same gap above as below.
+          .copyWith(leadingDistribution: TextLeadingDistribution.even);
 
   /// Heavy page and section titles.
   static TextStyle display(double size, {Color? color, double spacing = 0.05}) =>
@@ -443,4 +447,47 @@ ThemeData buildTheme() {
       radius: Radius.zero,
     ),
   );
+}
+
+/// [Text] for letter-spaced styles. Flutter adds the letter spacing after
+/// every glyph, the last one included, so a tracked label carries a trailing
+/// gap: centred labels sit left of centre and right-aligned ones stop short
+/// of the edge. This drops the spacing after the last character.
+class TrackedText extends StatelessWidget {
+  const TrackedText(
+    this.data, {
+    super.key,
+    this.style,
+    this.maxLines,
+    this.overflow,
+    this.textAlign,
+    this.softWrap,
+  });
+
+  final String data;
+  final TextStyle? style;
+  final int? maxLines;
+  final TextOverflow? overflow;
+  final TextAlign? textAlign;
+  final bool? softWrap;
+
+  @override
+  Widget build(BuildContext context) {
+    final spacing = style?.letterSpacing ?? 0;
+    if (spacing == 0 || data.length < 2) {
+      return Text(data, style: style, maxLines: maxLines, overflow: overflow, textAlign: textAlign, softWrap: softWrap);
+    }
+    // Keep a surrogate pair (emoji) together as the last character.
+    final cut = data.length - (data.length >= 2 && (data.codeUnitAt(data.length - 1) & 0xFC00) == 0xDC00 ? 2 : 1);
+    return Text.rich(
+      TextSpan(text: data.substring(0, cut), children: [
+        TextSpan(text: data.substring(cut), style: const TextStyle(letterSpacing: 0)),
+      ]),
+      style: style,
+      maxLines: maxLines,
+      overflow: overflow,
+      textAlign: textAlign,
+      softWrap: softWrap,
+    );
+  }
 }

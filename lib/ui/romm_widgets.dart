@@ -11,6 +11,7 @@ import '../romm/rom_download_queue.dart';
 import '../romm/romm_models.dart';
 import '../romm/romm_session.dart';
 import 'cc_widgets.dart';
+import 'pad_navigator.dart';
 import 'romm_actions.dart';
 import 'theme.dart';
 
@@ -206,7 +207,7 @@ class CoverArt extends StatelessWidget {
       padding: const EdgeInsets.all(10),
       child: title.isEmpty
           ? null
-          : Text(title.toUpperCase(),
+          : TrackedText(title.toUpperCase(),
               maxLines: 4,
               textAlign: TextAlign.center,
               overflow: TextOverflow.ellipsis,
@@ -306,7 +307,7 @@ class Avatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final letter = Center(
-      child: Text(name.isEmpty ? '?' : name.substring(0, 1).toUpperCase(),
+      child: TrackedText(name.isEmpty ? '?' : name.substring(0, 1).toUpperCase(),
           style: CcType.display(size * 0.5, color: Cc.accent)),
     );
     return SizedBox.square(
@@ -347,7 +348,7 @@ class EmptyState extends StatelessWidget {
               const TargetDot(size: 16),
               if (title != null) ...[
                 const SizedBox(height: 16),
-                Text(title!.toUpperCase(), textAlign: TextAlign.center, style: CcType.display(22)),
+                TrackedText(title!.toUpperCase(), textAlign: TextAlign.center, style: CcType.display(22)),
               ],
               const SizedBox(height: 14),
               Text(text, textAlign: TextAlign.center, style: CcType.body(13)),
@@ -397,7 +398,7 @@ class SettingBlock extends StatelessWidget {
               child: Row(children: [
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    Text(title.toUpperCase(), style: CcType.label(11.5, color: Cc.fg)),
+                    TrackedText(title.toUpperCase(), style: CcType.label(11.5, color: Cc.fg)),
                     if (subtitle != null && subtitle!.isNotEmpty) ...[
                       const SizedBox(height: 3),
                       Text(subtitle!, style: CcType.body(11, color: subtitleColor ?? Cc.dim)),
@@ -472,7 +473,15 @@ class _PosterState extends State<Poster> {
       child: ClipRect(
         child: Material(
           type: MaterialType.transparency,
-          child: InkWell(
+          child: Actions(
+            // X on a controller: the second action (the game's page).
+            actions: {
+              PadSecondaryIntent: CallbackAction<PadSecondaryIntent>(onInvoke: (_) {
+                widget.onSecondary?.call();
+                return null;
+              }),
+            },
+            child: InkWell(
             onTap: widget.onTap,
             onLongPress: widget.onSecondary,
             onSecondaryTap: widget.onSecondary,
@@ -497,14 +506,14 @@ class _PosterState extends State<Poster> {
                 bottom: s * 0.9,
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   if (widget.kicker != null && widget.kicker!.isNotEmpty) ...[
-                    Text(widget.kicker!.toUpperCase(),
+                    TrackedText(widget.kicker!.toUpperCase(),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         textAlign: TextAlign.center,
                         style: CcType.kicker(s * 0.66, color: const Color(0xFFB8B8BE))),
                     SizedBox(height: s * 0.3),
                   ],
-                  Text(widget.title.toUpperCase(),
+                  TrackedText(widget.title.toUpperCase(),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
@@ -516,6 +525,7 @@ class _PosterState extends State<Poster> {
                 ]),
               ),
             ]),
+          ),
           ),
         ),
       ),
@@ -607,10 +617,10 @@ class _ConsoleCardState extends State<ConsoleCard> {
                 Expanded(child: Center(child: FractionallySizedBox(widthFactor: 0.62, child: ConsoleIcon(c)))),
                 SizedBox(height: m ? 6 : 10),
                 if (!m)
-                  Text(c.maker.toUpperCase(),
+                  TrackedText(c.maker.toUpperCase(),
                       maxLines: 1, overflow: TextOverflow.ellipsis, style: CcType.kicker(7.5, color: sub)),
                 if (!m) const SizedBox(height: 5),
-                Text(c.shortName.toUpperCase(),
+                TrackedText(c.shortName.toUpperCase(),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,

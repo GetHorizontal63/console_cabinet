@@ -262,15 +262,15 @@ class _View {
               const TargetDot(),
               const SizedBox(width: 14),
               Flexible(
-                child: Text(_shortName.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: CcType.display(48)),
+                child: TrackedText(_shortName.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: CcType.display(48)),
               ),
             ]),
             Padding(
               padding: const EdgeInsets.only(left: 30, top: 30),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                if (_byline.isNotEmpty) Text(_byline.toUpperCase(), style: CcType.kicker(13, color: Cc.fg)),
+                if (_byline.isNotEmpty) TrackedText(_byline.toUpperCase(), style: CcType.kicker(13, color: Cc.fg)),
                 const SizedBox(height: 8),
-                Text(rom.name.toUpperCase(),
+                TrackedText(rom.name.toUpperCase(),
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                     style: CcType.display(rom.name.length > 40 ? 24 : 32)),
@@ -332,7 +332,7 @@ class _View {
       child: SizedBox(
         width: 200,
         child: Column(children: [
-          Text('FILE', style: CcType.kicker(8, color: Cc.dim)),
+          TrackedText('FILE', style: CcType.kicker(8, color: Cc.dim)),
           const SizedBox(height: 12),
           Container(
             padding: const EdgeInsets.symmetric(vertical: 10),
@@ -340,7 +340,7 @@ class _View {
             child: Center(
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Text(versionLabel(rom).toUpperCase(), style: CcType.kicker(19, color: Cc.fg, weight: FontWeight.w800)),
+                child: TrackedText(versionLabel(rom).toUpperCase(), style: CcType.kicker(19, color: Cc.fg, weight: FontWeight.w800)),
               ),
             ),
           ),
@@ -402,7 +402,7 @@ class _View {
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
-                    child: Text(_shortName.toUpperCase(), style: CcType.display(34)),
+                    child: TrackedText(_shortName.toUpperCase(), style: CcType.display(34)),
                   ),
                 ),
               ]),
@@ -420,15 +420,15 @@ class _View {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 18),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (_byline.isNotEmpty) Text(_byline.toUpperCase(), style: CcType.kicker(10, color: Cc.fg)),
+            if (_byline.isNotEmpty) TrackedText(_byline.toUpperCase(), style: CcType.kicker(10, color: Cc.fg)),
             const SizedBox(height: 6),
-            Text(rom.name.toUpperCase(), style: CcType.display(rom.name.length > 30 ? 21 : 26)),
+            TrackedText(rom.name.toUpperCase(), style: CcType.display(rom.name.length > 30 ? 21 : 26)),
             const SizedBox(height: 10),
             Container(width: 140, height: 2, color: Cc.accent),
             ..._summary(context, lines: 3),
             if (versions.length > 1) ...[
               const SizedBox(height: 18),
-              Text('VERSIONS · ${versions.length}', style: CcType.kicker(7.5, color: Cc.dim)),
+              TrackedText('VERSIONS · ${versions.length}', style: CcType.kicker(7.5, color: Cc.dim)),
               const SizedBox(height: 4),
               UnderlineTabs<int>(
                 size: 11,
@@ -472,7 +472,7 @@ class _View {
         TextButton(
           style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 36)),
           onPressed: () => state._set(() => state._readMore = !open),
-          child: Text(open ? 'SHOW LESS' : 'READ MORE', style: CcType.label(10.5, color: Cc.accent)),
+          child: TrackedText(open ? 'SHOW LESS' : 'READ MORE', style: CcType.label(10.5, color: Cc.accent)),
         ),
     ];
   }
@@ -500,7 +500,7 @@ class _View {
         child: Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(
+              TrackedText(
                 (job.total > 0 ? '${job.phase} · ${formatBytes(job.done)} of ${formatBytes(job.total)}' : job.phase)
                     .toUpperCase(),
                 style: CcType.kicker(8, color: Cc.fg),
@@ -572,7 +572,7 @@ class _View {
                     color: props.status == st ? Cc.accent : Colors.transparent,
                     border: Border.all(color: props.status == st ? Cc.accent : Cc.fgA(0.2)),
                   ),
-                  child: Text(st.label.toUpperCase(),
+                  child: TrackedText(st.label.toUpperCase(),
                       style: CcType.label(9.5, color: props.status == st ? Cc.onAccent : Cc.fg)),
                 ),
               ),
@@ -585,7 +585,7 @@ class _View {
                   padding: const EdgeInsets.symmetric(vertical: 6),
                   child: IntrinsicWidth(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      Text(st.label.toUpperCase(),
+                      TrackedText(st.label.toUpperCase(),
                           style: CcType.label(11, color: props.status == st ? Cc.fg : Cc.mute)),
                       const SizedBox(height: 6),
                       Container(height: 2, color: props.status == st ? Cc.accent : Colors.transparent),
@@ -631,7 +631,7 @@ class _View {
           ),
         ]),
         SizedBox(height: mobile ? 16 : 22),
-        Text('STATUS', style: CcType.kicker(mobile ? 7.5 : 8, color: Cc.dim)),
+        TrackedText('STATUS', style: CcType.kicker(mobile ? 7.5 : 8, color: Cc.dim)),
         const SizedBox(height: 8),
         statusRow,
         SizedBox(height: mobile ? 14 : 22),
@@ -639,7 +639,7 @@ class _View {
         else Row(children: [Expanded(child: difficulty), const SizedBox(width: 40), Expanded(child: completion)]),
         SizedBox(height: mobile ? 14 : 20),
         Row(children: [
-          Text('YOUR RATING', style: CcType.kicker(8, color: Cc.dim)),
+          TrackedText('YOUR RATING', style: CcType.kicker(8, color: Cc.dim)),
           const SizedBox(width: 6),
           _Stars(props.rating, (v) => _update({'rating': v}, props.copyWith(rating: v))),
         ]),
@@ -665,7 +665,7 @@ class _View {
     if (rom.achievements.isEmpty) {
       return [
         Row(children: [
-          Expanded(child: Text('ACHIEVEMENTS', style: CcType.label(12, color: Cc.fg))),
+          Expanded(child: TrackedText('ACHIEVEMENTS', style: CcType.label(12, color: Cc.fg))),
           if (sync != null) sync,
         ]),
         const SizedBox(height: 10),
@@ -684,13 +684,13 @@ class _View {
     final pct = earned.length * 100 ~/ n;
     return [
       Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-        Text('$pct%', style: CcType.display(mobile ? 40 : 54)),
+        TrackedText('$pct%', style: CcType.display(mobile ? 40 : 54)),
         const SizedBox(width: 16),
         Expanded(
           child: Padding(
             padding: const EdgeInsets.only(bottom: 6),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('${earned.length} OF $n UNLOCKED', style: CcType.label(mobile ? 10.5 : 12, color: Cc.fg)),
+              TrackedText('${earned.length} OF $n UNLOCKED', style: CcType.label(mobile ? 10.5 : 12, color: Cc.fg)),
               Text('$pts / $allPts points · RetroAchievements', style: CcType.body(mobile ? 10 : 11, color: Cc.dim)),
             ]),
           ),
@@ -739,7 +739,7 @@ class _View {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
             decoration: BoxDecoration(border: Border.all(color: Cc.fgA(0.2))),
-            child: Text(g.toUpperCase(), style: CcType.label(9.5, color: Cc.fg)),
+            child: TrackedText(g.toUpperCase(), style: CcType.label(9.5, color: Cc.fg)),
           ),
       ])));
     }
@@ -773,7 +773,7 @@ class _View {
                     width: mobile ? 100 : 120,
                     child: Padding(
                       padding: const EdgeInsets.only(top: 2),
-                      child: Text(k.toUpperCase(), style: CcType.kicker(9.5, color: Cc.faint)),
+                      child: TrackedText(k.toUpperCase(), style: CcType.kicker(9.5, color: Cc.faint)),
                     ),
                   ),
                   Expanded(child: Text(v, style: CcType.body(mobile ? 12 : 13, color: Cc.text))),
@@ -791,8 +791,8 @@ class _View {
         pad(Wrap(spacing: 28, runSpacing: 12, children: [
           for (final (label, h) in x.hltb)
             Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text(h >= 10 ? '${h.round()} h' : '${h.toStringAsFixed(1)} h', style: CcType.display(mobile ? 24 : 30)),
-              Text(label.toUpperCase(), style: CcType.kicker(9.5, color: Cc.dim)),
+              TrackedText(h >= 10 ? '${h.round()} h' : '${h.toStringAsFixed(1)} h', style: CcType.display(mobile ? 24 : 30)),
+              TrackedText(label.toUpperCase(), style: CcType.kicker(9.5, color: Cc.dim)),
             ]),
         ])),
       ]);
@@ -872,7 +872,7 @@ class _View {
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(color: Cc.panel, border: Border.all(color: Cc.lineFaint)),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text([n.author.isEmpty ? 'Your note' : n.author, if (n.title != null) n.title!].join(' · ').toUpperCase(),
+                TrackedText([n.author.isEmpty ? 'Your note' : n.author, if (n.title != null) n.title!].join(' · ').toUpperCase(),
                     style: CcType.kicker(9.5, color: Cc.accent)),
                 const SizedBox(height: 8),
                 SelectableText(n.text, style: CcType.body(mobile ? 12 : 13, color: Cc.text)),
@@ -979,7 +979,7 @@ class _GalleryState extends State<ScreenshotGallery> {
           Positioned(
             top: 24,
             left: 32,
-            child: Text('${_i + 1} / $n', style: CcType.kicker(12, color: Cc.dim)),
+            child: TrackedText('${_i + 1} / $n', style: CcType.kicker(12, color: Cc.dim)),
           ),
           Positioned(
             top: 16,
@@ -1058,13 +1058,13 @@ class _AchievementRow extends StatelessWidget {
         const SizedBox(width: 14),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(a.title.toUpperCase(), style: CcType.label(mobile ? 10.5 : 11.5, color: unlocked ? Cc.fg : Cc.dim)),
+            TrackedText(a.title.toUpperCase(), style: CcType.label(mobile ? 10.5 : 11.5, color: unlocked ? Cc.fg : Cc.dim)),
             const SizedBox(height: 2),
             Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: CcType.body(mobile ? 10 : 11, color: Cc.dim)),
           ]),
         ),
         const SizedBox(width: 12),
-        Text('${a.points} PTS', style: CcType.label(mobile ? 10 : 11, color: unlocked ? Cc.accent : Cc.faint)),
+        TrackedText('${a.points} PTS', style: CcType.label(mobile ? 10 : 11, color: unlocked ? Cc.accent : Cc.faint)),
       ]),
     );
   }

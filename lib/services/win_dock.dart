@@ -56,6 +56,8 @@ class WinDock {
   static final _postMessage = _u.lookupFunction<Int32 Function(IntPtr, Uint32, IntPtr, IntPtr),
       int Function(int, int, int, int)>('PostMessageW');
 
+  static final _getForeground = _u.lookupFunction<IntPtr Function(), int Function()>('GetForegroundWindow');
+
   static final _asyncKey = _u.lookupFunction<Int16 Function(Int32), int Function(int)>('GetAsyncKeyState');
 
   static const vkF11 = 0x7A;
@@ -312,6 +314,29 @@ class WinDock {
   }
 
   static const _wmClose = 0x0010;
+
+  /// Process id of whatever window is in front.
+  static int get foregroundPid {
+    final h = _getForeground();
+    return h == 0 ? 0 : _pidOf(h);
+  }
+
+  /// Console Cabinet (or a window it owns) is the window in front.
+  static bool get appInFront => foregroundPid == pid;
+
+  /// Hides [hwnd] (the in-game menu shows where the game was).
+  static void hide(int hwnd) {
+    if (_isWindow(hwnd) != 0) _showWindow(hwnd, _swHide);
+  }
+
+  /// Shows [hwnd] again; the next dock or fullscreen call puts it back.
+  static void show(int hwnd) {
+    if (_isWindow(hwnd) != 0) _showWindow(hwnd, _swShowNoActivate);
+    reset();
+  }
+
+  static const _swHide = 0;
+  static const _swShowNoActivate = 4;
 
   /// Gives the emulator keyboard and controller focus.
   static void focus(int hwnd) => _foreground(hwnd);

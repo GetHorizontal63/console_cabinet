@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'app_services.dart';
 import 'screens/home_screen.dart';
 import 'ui/cc_widgets.dart';
+import 'ui/pad_navigator.dart';
 import 'ui/romm_widgets.dart';
 import 'ui/theme.dart';
 
@@ -61,6 +62,8 @@ class _ConsoleCabinetAppState extends State<ConsoleCabinetApp> with WidgetsBindi
     setState(() => _services = s);
   }
 
+  final _navigator = GlobalKey<NavigatorState>();
+
   @override
   Widget build(BuildContext context) {
     final services = _services;
@@ -70,9 +73,14 @@ class _ConsoleCabinetAppState extends State<ConsoleCabinetApp> with WidgetsBindi
       theme: buildTheme(),
       // The services and the page background sit above the Navigator, so
       // every pushed screen can reach them.
+      navigatorKey: _navigator,
       builder: (context, child) => Stack(fit: StackFit.expand, children: [
         ColoredBox(color: Cc.bg),
-        if (services != null) AppScope(services: services, child: child!) else child!,
+        // Controller navigation and its focus highlight sit over every screen.
+        PadNavigator(
+          navigatorKey: _navigator,
+          child: services != null ? AppScope(services: services, child: child!) : child!,
+        ),
       ]),
       home: _Startup(onReady: _ready),
     );

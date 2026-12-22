@@ -153,7 +153,7 @@ class _ConsoleSettingsScreenState extends State<ConsoleSettingsScreen> {
           color: Cc.raised,
           onSelected: (id) => _save(cfg..platformIdOverride = id < 0 ? null : id),
           itemBuilder: (_) => [
-            PopupMenuItem(value: -1, child: Text('AUTOMATIC', style: CcType.label(11, color: Cc.fg))),
+            PopupMenuItem(value: -1, child: TrackedText('AUTOMATIC', style: CcType.label(11, color: Cc.fg))),
             const PopupMenuDivider(),
             for (final p in [...s.platforms]..sort((a, b) => a.name.compareTo(b.name)))
               PopupMenuItem(value: p.id, child: Text('${p.name} · ${p.romCount}', style: CcType.body(12, color: Cc.fg))),

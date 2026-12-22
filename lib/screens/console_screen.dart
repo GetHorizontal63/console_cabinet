@@ -86,7 +86,7 @@ class _ConsoleScreenState extends State<ConsoleScreen> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(fw.name.toUpperCase(), style: CcType.label(11.5, color: Cc.fg)),
+                      TrackedText(fw.name.toUpperCase(), style: CcType.label(11.5, color: Cc.fg)),
                       const SizedBox(height: 2),
                       Text(fw.fileName, style: CcType.body(10.5, color: Cc.mute)),
                     ]),
@@ -211,12 +211,12 @@ class _EmulatorCard extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                Text(e.name.toUpperCase(), style: CcType.display(17)),
+                TrackedText(e.name.toUpperCase(), style: CcType.display(17)),
                 if (e.experimental) const CcTag('Experimental', muted: true),
               ]),
               if (meta.isNotEmpty) ...[
                 const SizedBox(height: 4),
-                Text(meta.toUpperCase(), style: CcType.label(9.5, color: isInstalled ? Cc.accent : Cc.mute)),
+                TrackedText(meta.toUpperCase(), style: CcType.label(9.5, color: isInstalled ? Cc.accent : Cc.mute)),
               ],
             ]),
           ),

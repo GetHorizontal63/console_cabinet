@@ -97,6 +97,19 @@ class RommSession extends ChangeNotifier {
     await rescan();
   }
 
+  /// Library filter shared by the console grid and each console's game
+  /// list: only what's in the ROM folders on this device.
+  bool onDeviceOnly = false;
+
+  void setOnDeviceOnly(bool v) {
+    if (v == onDeviceOnly) return;
+    onDeviceOnly = v;
+    notifyListeners();
+  }
+
+  /// Entries in a console's ROM folder on this device.
+  int localCount(String consoleId) => index.byConsole[consoleId]?.length ?? 0;
+
   void setUser(RommUser u) {
     user = u;
     notifyListeners();
@@ -105,36 +118,99 @@ class RommSession extends ChangeNotifier {
   // ------------------------------------------------------------------ mapping
 
   /// Which RomM platform backs a console: the one picked in console settings,
-  /// else every RomM platform whose slug, folder (fs_slug) or name matches the
-  /// console's RomM slugs, its ES-DE folder or its name. Case and punctuation
-  /// are ignored ("switch-2" = "switch2", "Game Boy" = "gameboy"). When several
-  /// match, the one with the most games wins, so an empty duplicate folder on
-  /// the server can't hide the real one.
-  RommPlatform? platformFor(Console c, [List<RommPlatform>? all]) {
-    final list = all ?? platforms;
-    final override = store.console(c.id).platformIdOverride;
-    if (override != null) {
-      final m = list.where((x) => x.id == override).firstOrNull;
-      if (m != null) return m;
-    }
-    final romm = c.romm;
-    if (romm == null) return null;
-    final keys = {for (final k in [...romm.slugs, romm.folder]) _norm(k)};
-    final names = {_norm(c.name), ...romm.slugs.map(_norm)};
-    RommPlatform? best;
-    var bestRank = -1;
+  /// else the RomM platform that matches it best. Case and punctuation are
+  /// ignored ("switch-2" = "switch2", "Game Boy" = "gameboy").
+  ///
+  /// A slug or folder (fs_slug) equal to one of the console's RomM slugs or
+  /// its ES-DE folder is the strongest match, then an equal name. Failing
+  /// that, a platform whose slug, folder or name *contains* one of them
+  /// counts, for servers whose folders RomM didn't recognise and kept as
+  /// named ("Nintendo - Super Nintendo Entertainment System"). A contained
+  /// match goes to whichever console it fits most closely, so "Game Boy
+  /// Advance" goes to the GBA, not the Game Boy. When several platforms
+  /// match, the one with games wins, then the one with the most.
+  RommPlatform? platformFor(Console c, [List<RommPlatform>? all]) => _mapping(all ?? platforms)[c.id];
+
+  List<RommPlatform>? _mappedList;
+  Object? _mappedCatalog;
+  String? _mappedSig;
+  Map<String, RommPlatform?> _mapped = const {};
+
+  Map<String, RommPlatform?> _mapping(List<RommPlatform> list) {
+    final sig = [
+      for (final c in consoles) '${c.id}:${store.console(c.id).platformIdOverride}',
+    ].join(',');
+    if (identical(list, _mappedList) && identical(catalog, _mappedCatalog) && sig == _mappedSig) return _mapped;
+
+    // Best contained-match score per platform across all consoles.
+    final bestFor = <int, int>{};
     for (final x in list) {
-      final bySlug = keys.contains(_norm(x.slug)) || keys.contains(_norm(x.fsSlug));
-      final byName = names.contains(_norm(x.name));
-      if (!bySlug && !byName) continue;
-      // Games first, then a slug/folder match over a name-only match.
-      final rank = (x.romCount > 0 ? 2 : 0) + (bySlug ? 1 : 0);
-      if (rank > bestRank || (rank == bestRank && best != null && x.romCount > best.romCount)) {
-        best = x;
-        bestRank = rank;
+      for (final c in consoles) {
+        final sc = _score(c, x);
+        if (sc > (bestFor[x.id] ?? 0)) bestFor[x.id] = sc;
+      }
+    }
+    final out = <String, RommPlatform?>{};
+    for (final c in consoles) {
+      final override = store.console(c.id).platformIdOverride;
+      final picked = override == null ? null : list.where((x) => x.id == override).firstOrNull;
+      if (picked != null) {
+        out[c.id] = picked;
+        continue;
+      }
+      RommPlatform? best;
+      var bestRank = -1;
+      for (final x in list) {
+        final sc = _score(c, x);
+        if (sc == 0) continue;
+        // A partial match only counts for the console it fits best.
+        if (sc < _exactName && sc < (bestFor[x.id] ?? 0)) continue;
+        final rank = (x.romCount > 0 ? 10000 : 0) + sc;
+        if (rank > bestRank || (rank == bestRank && best != null && x.romCount > best.romCount)) {
+          best = x;
+          bestRank = rank;
+        }
+      }
+      out[c.id] = best;
+    }
+    _mappedList = list;
+    _mappedCatalog = catalog;
+    _mappedSig = sig;
+    return _mapped = out;
+  }
+
+  static const _exactSlug = 1000;
+  static const _exactName = 900;
+
+  /// How well RomM platform [x] fits console [c]: 0 none, 1–100 contained
+  /// (longer, closer matches score higher), [_exactName], [_exactSlug].
+  int _score(Console c, RommPlatform x) {
+    final romm = c.romm;
+    if (romm == null) return 0;
+    final keys = {for (final k in [...romm.slugs, romm.folder]) _norm(k)}..remove('');
+    final names = {_norm(c.name), ...keys}..remove('');
+    final slugs = {_norm(x.slug), _norm(x.fsSlug)}..remove('');
+    final name = _norm(x.name);
+    if (slugs.any(keys.contains)) return _exactSlug;
+    if (names.contains(name)) return _exactName;
+    var best = 0;
+    for (final field in {...slugs, name}) {
+      if (field.isEmpty) continue;
+      for (final k in names) {
+        // Short codes ("gc", "md", "nes") would match inside unrelated names.
+        if (k.length < 4 || !field.contains(k)) continue;
+        final sc = (100 * k.length / field.length).ceil().clamp(1, 99).toInt();
+        if (sc > best) best = sc;
       }
     }
     return best;
+  }
+
+  /// RomM platforms with games that no console picked up, for the library
+  /// to point out (and console settings to fix by hand).
+  List<RommPlatform> get unmatchedPlatforms {
+    final used = {for (final c in consoles) platformFor(c)?.id};
+    return platforms.where((x) => x.romCount > 0 && !used.contains(x.id)).toList();
   }
 
   static String _norm(String s) => s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');

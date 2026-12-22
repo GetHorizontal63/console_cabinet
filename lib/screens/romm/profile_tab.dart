@@ -334,7 +334,7 @@ class _ProfileTabState extends State<ProfileTab> {
                   const SizedBox(height: 8),
                   Row(children: [
                     Flexible(
-                      child: Text(name.toUpperCase(),
+                      child: TrackedText(name.toUpperCase(),
                           maxLines: 1, overflow: TextOverflow.ellipsis, style: CcType.display(48, spacing: 0.14)),
                     ),
                     const SizedBox(width: 14),
@@ -384,7 +384,7 @@ class _ProfileTabState extends State<ProfileTab> {
                 top: top + 140,
                 child: Row(children: [
                   Flexible(
-                    child: Text(name.toUpperCase(),
+                    child: TrackedText(name.toUpperCase(),
                         maxLines: 1, overflow: TextOverflow.ellipsis, style: CcType.display(22, spacing: 0.12)),
                   ),
                   const SizedBox(width: 10),
@@ -481,7 +481,7 @@ class ConsolesListScreen extends StatelessWidget {
                         const SizedBox(width: 14),
                         Expanded(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(c.name.toUpperCase(), style: CcType.label(11.5, color: Cc.fg)),
+                            TrackedText(c.name.toUpperCase(), style: CcType.label(11.5, color: Cc.fg)),
                             const SizedBox(height: 3),
                             Text(
                               [

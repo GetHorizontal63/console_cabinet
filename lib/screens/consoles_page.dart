@@ -4,6 +4,7 @@ import '../app_services.dart';
 import '../models/catalog.dart';
 import '../services/catalog_service.dart';
 import '../ui/cc_widgets.dart';
+import '../ui/pad_navigator.dart';
 import '../ui/romm_actions.dart' show push;
 import '../ui/romm_widgets.dart';
 import '../ui/shell.dart';
@@ -302,7 +303,19 @@ class _SelectCardState extends State<_SelectCard> {
         cursor: SystemMouseCursors.click,
         onEnter: (_) => setState(() => _hover = true),
         onExit: (_) => setState(() => _hover = false),
-        child: GestureDetector(
+        child: FocusableActionDetector(
+          // Controller: A picks the console (like a click), X ticks it.
+          actions: {
+            ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) {
+              widget.onFocus();
+              return null;
+            }),
+            PadSecondaryIntent: CallbackAction<PadSecondaryIntent>(onInvoke: (_) {
+              if (available) widget.onToggle();
+              return null;
+            }),
+          },
+          child: GestureDetector(
           onTap: widget.onFocus,
           onDoubleTap: widget.onOpen,
           child: AnimatedContainer(
@@ -317,11 +330,11 @@ class _SelectCardState extends State<_SelectCard> {
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Padding(
                   padding: const EdgeInsets.only(right: 26),
-                  child: Text(c.maker.toUpperCase(),
+                  child: TrackedText(c.maker.toUpperCase(),
                       maxLines: 1, overflow: TextOverflow.ellipsis, style: CcType.kicker(7.5, color: kc)),
                 ),
                 const SizedBox(height: 6),
-                Text(c.shortName.toUpperCase(),
+                TrackedText(c.shortName.toUpperCase(),
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: CcType.display(17, color: fg)),
                 const SizedBox(height: 6),
                 Text(_emuLine(widget.emulators),
@@ -343,6 +356,7 @@ class _SelectCardState extends State<_SelectCard> {
               ),
             ]),
           ),
+        ),
         ),
       ),
     );
@@ -384,7 +398,7 @@ class _SelectRow extends StatelessWidget {
               child: Row(children: [
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(console.shortName.toUpperCase(), style: CcType.display(14)),
+                    TrackedText(console.shortName.toUpperCase(), style: CcType.display(14)),
                     const SizedBox(height: 3),
                     Text(_emuLine(emulators), style: CcType.body(10.5, color: Cc.dim).copyWith(height: 1.3)),
                   ]),
@@ -443,8 +457,8 @@ class _FocusPanel extends StatelessWidget {
 
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Wrap(crossAxisAlignment: WrapCrossAlignment.end, spacing: 12, children: [
-        Text(console.shortName.toUpperCase(), style: CcType.display(30)),
-        if (emu != null) Text(emu.name.toUpperCase(), style: CcType.display(18, color: Cc.second)),
+        TrackedText(console.shortName.toUpperCase(), style: CcType.display(30)),
+        if (emu != null) TrackedText(emu.name.toUpperCase(), style: CcType.display(18, color: Cc.second)),
       ]),
       const SizedBox(height: 4),
       Text(console.name, style: CcType.body(11, color: Cc.mute)),
@@ -457,13 +471,13 @@ class _FocusPanel extends StatelessWidget {
           height: 300,
           child: Stack(children: [
             Positioned.fill(child: CustomPaint(painter: _PadPainter(Cc.fg, Cc.fgA(0.55), Cc.bg))),
-            Positioned(left: 20, top: 22, child: Text(tl.toUpperCase(), style: CcType.label(9.5, color: Cc.fg))),
-            Positioned(right: 8, top: 22, child: Text(tr.toUpperCase(), style: CcType.label(9.5, color: Cc.fg))),
-            Positioned(left: 10, top: 252, child: Text(bl.toUpperCase(), style: CcType.label(9.5, color: Cc.fg))),
+            Positioned(left: 20, top: 22, child: TrackedText(tl.toUpperCase(), style: CcType.label(9.5, color: Cc.fg))),
+            Positioned(right: 8, top: 22, child: TrackedText(tr.toUpperCase(), style: CcType.label(9.5, color: Cc.fg))),
+            Positioned(left: 10, top: 252, child: TrackedText(bl.toUpperCase(), style: CcType.label(9.5, color: Cc.fg))),
             Positioned(
               right: 8,
               top: 252,
-              child: Text(br.toUpperCase(), style: CcType.label(9.5, color: rec == null ? Cc.mute : Cc.accent)),
+              child: TrackedText(br.toUpperCase(), style: CcType.label(9.5, color: rec == null ? Cc.mute : Cc.accent)),
             ),
           ]),
         ),

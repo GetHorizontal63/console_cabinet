@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:io' show pid;
 import 'dart:math' as math;
+import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -7,8 +9,12 @@ import 'package:url_launcher/url_launcher.dart';
 import '../romm/romm_models.dart';
 import '../services/game_guides.dart';
 import '../services/game_launcher.dart';
+import '../services/key_bindings.dart';
+import '../services/pad_input.dart';
+import '../services/retroarch_cmd.dart';
 import '../services/win_dock.dart';
 import '../ui/cc_widgets.dart';
+import '../ui/controller_diagram.dart';
 import '../ui/romm_widgets.dart';
 import '../ui/theme.dart';
 import 'romm/game_screen.dart' show ScreenshotGallery;
@@ -25,8 +31,18 @@ import 'romm/game_screen.dart' show ScreenshotGallery;
 /// The emulator's menu bar, toolbar and status bar are cropped off unless
 /// the player asks for them (to reach save states or emulator settings).
 ///
-/// Stopping asks the emulator to close, as its own X would, so it saves
-/// memory cards and settings; it is only killed if the player forces it.
+/// Stopping (or Back) asks the emulator to close, as its own X would, so it
+/// saves memory cards and settings; it is only killed if the player forces
+/// it. Closing the app window does the same, then quits; if the app dies
+/// some other way, Windows ends the emulator with it (see WinJob).
+///
+/// On a controller, Back + Start opens Console Cabinet's menu over the game
+/// (resume, save / load state and reset for RetroArch, guide, view, close).
+/// RetroArch is paused while it's open. Every other press goes to the game.
+///
+/// Clicking in the guide panel hands the keyboard straight back to the game,
+/// and RetroArch is started with pause-on-focus-loss off, so reading the
+/// guide never pauses the game.
 class PlayScreen extends StatefulWidget {
   const PlayScreen({super.key, required this.game});
   final RunningGame game;
@@ -48,6 +64,14 @@ class _PlayScreenState extends State<PlayScreen> {
   bool _canForce = false;
   int _seconds = 0;
   Rom? _rom;
+  AppLifecycleListener? _lifecycle;
+
+  /// The controller menu is open over the game.
+  bool _menu = false;
+  int _menuIndex = 0;
+  bool _pausedByMenu = false;
+
+  bool get _isRetroArch => widget.game.emulator.id == 'retroarch';
 
   static const _share = 0.78;
 
@@ -73,6 +97,8 @@ class _PlayScreenState extends State<PlayScreen> {
     WinDock.pressed(WinDock.vkF11); // clear a stale press
     widget.game.process.exitCode.then((_) => _onExit());
     _timer = Timer.periodic(const Duration(milliseconds: 120), (_) => _tick());
+    _lifecycle = AppLifecycleListener(onExitRequested: _onAppExit);
+    PadInput.instance.push(_onPad);
     _loadDetails();
   }
 
@@ -90,8 +116,203 @@ class _PlayScreenState extends State<PlayScreen> {
     }
   }
 
+  /// The app window is closing: let the emulator save and quit first (a few
+  /// seconds at most), then let the app go.
+  Future<AppExitResponse> _onAppExit() async {
+    if (_exited) return AppExitResponse.exit;
+    final h = _hwnd;
+    if (h != null) WinDock.release(h);
+    WinDock.askToClose(widget.game.process.pid);
+    await widget.game.process.exitCode.timeout(const Duration(seconds: 4), onTimeout: () {
+      widget.game.process.kill();
+      return -1;
+    });
+    return AppExitResponse.exit;
+  }
+
+  // ---------------------------------------------------------- pad menu
+
+  /// Takes every controller press while a game runs, so the app behind the
+  /// game never reacts (B would otherwise leave the screen). Back + Start
+  /// opens the menu; in the menu the pad drives it.
+  bool _onPad(PadButton b) {
+    if (_exited || _stopping) return true;
+    if (!_menu) {
+      final front = WinDock.foregroundPid;
+      if (front != pid && front != widget.game.process.pid) return true;
+      final pad = PadInput.instance;
+      final combo = (b == PadButton.start && pad.isHeld(PadButton.back)) ||
+          (b == PadButton.back && pad.isHeld(PadButton.start));
+      if (combo) _openMenu();
+      return true;
+    }
+    final n = _menuItems().length;
+    switch (b) {
+      case PadButton.up:
+        setState(() => _menuIndex = (_menuIndex - 1) % n);
+      case PadButton.down:
+        setState(() => _menuIndex = (_menuIndex + 1) % n);
+      case PadButton.a:
+        _menuItems()[_menuIndex.clamp(0, n - 1).toInt()].$3();
+      case PadButton.b:
+      case PadButton.start:
+        _closeMenu();
+      default:
+        break;
+    }
+    return true;
+  }
+
+  Future<void> _openMenu() async {
+    if (_menu || _stopping || _exited) return;
+    setState(() {
+      _menu = true;
+      _menuIndex = 0;
+    });
+    final h = _hwnd;
+    if (h != null) WinDock.hide(h);
+    WinDock.focusApp();
+    if (_isRetroArch) {
+      try {
+        if (await RetroArchCmd.paused() == false) {
+          await RetroArchCmd.pauseToggle();
+          _pausedByMenu = true;
+        }
+      } catch (_) {
+        // No answer: the game keeps running behind the menu.
+      }
+    }
+  }
+
+  void _closeMenu() {
+    if (!_menu) return;
+    setState(() => _menu = false);
+    if (_pausedByMenu) {
+      _pausedByMenu = false;
+      RetroArchCmd.pauseToggle().catchError((_) {});
+    }
+    final h = _hwnd;
+    if (h != null) {
+      WinDock.show(h);
+      WinDock.focus(h);
+    }
+  }
+
+  /// Closes the menu, then runs [then] once the game is back.
+  VoidCallback _after(void Function() then) => () {
+        _closeMenu();
+        then();
+      };
+
+  List<(String, IconData, VoidCallback)> _menuItems() => [
+        ('Resume', Icons.play_arrow, _closeMenu),
+        if (_isRetroArch) ...[
+          ('Save state', Icons.save_outlined, _after(() => RetroArchCmd.saveState().catchError((_) {}))),
+          ('Load state', Icons.restore, _after(() => RetroArchCmd.loadState().catchError((_) {}))),
+          ('Reset game', Icons.replay, _after(() => RetroArchCmd.reset().catchError((_) {}))),
+        ],
+        (
+          _guide ? 'Hide guide' : 'Show guide',
+          Icons.menu_book_outlined,
+          _after(() {
+            if (_full) _setFull(false);
+            _toggleGuide();
+          }),
+        ),
+        (_full ? 'Windowed' : 'Full screen', _full ? Icons.fullscreen_exit : Icons.fullscreen, _after(() => _setFull(!_full))),
+        (
+          WinDock.showChrome ? 'Hide emulator menus' : 'Show emulator menus',
+          Icons.menu,
+          _after(() => _setChrome(!WinDock.showChrome)),
+        ),
+        (
+          'Close game',
+          Icons.stop,
+          () {
+            // Show the window again so it gets the close request, then stop.
+            _pausedByMenu = false;
+            setState(() => _menu = false);
+            final h = _hwnd;
+            if (h != null) WinDock.show(h);
+            _stop();
+          },
+        ),
+      ];
+
+  Widget _menuOverlay() {
+    final items = _menuItems();
+    final sel = _menuIndex.clamp(0, items.length - 1).toInt();
+    return ColoredBox(
+      color: const Color(0xE6000000),
+      child: Center(
+        child: Container(
+          width: 380,
+          padding: const EdgeInsets.fromLTRB(24, 22, 24, 18),
+          decoration: BoxDecoration(
+            color: Cc.raised,
+            border: Border(
+              left: BorderSide(color: Cc.accent, width: 3),
+              top: BorderSide(color: Cc.line),
+              right: BorderSide(color: Cc.line),
+              bottom: BorderSide(color: Cc.line),
+            ),
+          ),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            TrackedText(widget.game.title.toUpperCase(),
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: CcType.kicker(10, color: Cc.fg)),
+            const SizedBox(height: 8),
+            Text.rich(
+              TextSpan(text: (_pausedByMenu ? 'Paused' : 'Menu').toUpperCase(), children: const [
+                WidgetSpan(
+                  alignment: PlaceholderAlignment.middle,
+                  child: Padding(padding: EdgeInsets.only(left: 10), child: TargetDot(size: 11)),
+                ),
+              ]),
+              style: CcType.display(26),
+            ),
+            const SizedBox(height: 16),
+            for (final (i, (label, icon, run)) in items.indexed)
+              MouseRegion(
+                onEnter: (_) => setState(() => _menuIndex = i),
+                child: InkWell(
+                  onTap: run,
+                  child: Container(
+                    height: 42,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    color: i == sel ? Cc.accent : Colors.transparent,
+                    child: Row(children: [
+                      Icon(icon, size: 18, color: i == sel ? Cc.onAccent : Cc.dim),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: TrackedText(label.toUpperCase(),
+                            style: CcType.label(11, color: i == sel ? Cc.onAccent : Cc.fg, spacing: 11 * 0.16)),
+                      ),
+                    ]),
+                  ),
+                ),
+              ),
+            const SizedBox(height: 14),
+            Text('A select  ·  B resume  ·  Back + Start opens this menu',
+                style: CcType.body(11, color: Cc.faint)),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  /// After a click in the guide panel, give the keyboard back to the game.
+  void _refocusGame() {
+    Future.delayed(const Duration(milliseconds: 120), () {
+      final h = _hwnd;
+      if (!mounted || _exited || _stopping || h == null) return;
+      WinDock.focus(h);
+    });
+  }
+
   @override
   void dispose() {
+    _lifecycle?.dispose();
+    PadInput.instance.remove(_onPad);
     _timer?.cancel();
     _forceTimer?.cancel();
     if (!_exited) {
@@ -130,7 +351,7 @@ class _PlayScreenState extends State<PlayScreen> {
     if (!mounted || _exited) return;
     final secs = DateTime.now().difference(widget.game.startedAt).inSeconds;
     if (secs != _seconds) setState(() => _seconds = secs);
-    if (_stopping) return;
+    if (_stopping || _menu) return;
     if (WinDock.pressed(WinDock.vkF11)) _setFull(!_full);
 
     final firstSight = _hwnd == null;
@@ -256,6 +477,7 @@ class _PlayScreenState extends State<PlayScreen> {
               }),
             ),
           ),
+          if (_menu) Positioned.fill(child: _menuOverlay()),
         ]),
       ),
     );
@@ -270,8 +492,10 @@ class _PlayScreenState extends State<PlayScreen> {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: pad),
           child: Row(children: [
+            _backButton(),
+            const SizedBox(width: 16),
             Expanded(child: _titleBlock()),
-            Text(_elapsed, style: CcType.kicker(13, color: Cc.dim)),
+            TrackedText(_elapsed, style: CcType.kicker(13, color: Cc.dim)),
           ]),
         ),
       ),
@@ -309,15 +533,22 @@ class _PlayScreenState extends State<PlayScreen> {
               padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  _backButton(),
+                  const SizedBox(width: 14),
                   Expanded(child: _titleBlock(size: 26, lines: 2)),
                   const SizedBox(width: 12),
-                  Text(_elapsed, style: CcType.kicker(12, color: Cc.dim)),
+                  TrackedText(_elapsed, style: CcType.kicker(12, color: Cc.dim)),
                 ]),
                 const SizedBox(height: 6),
                 Text('${widget.game.emulator.name}  ·  ${_full ? 'Full screen' : 'Windowed'}',
                     style: CcType.body(12, color: Cc.dim)),
                 const SizedBox(height: 14),
-                Expanded(child: _GuidePanel(rom: _rom, game: widget.game)),
+                Expanded(
+                  child: Listener(
+                    onPointerUp: (_) => _refocusGame(),
+                    child: _GuidePanel(rom: _rom, game: widget.game),
+                  ),
+                ),
                 const SizedBox(height: 14),
                 Row(children: [
                   Expanded(
@@ -353,15 +584,19 @@ class _PlayScreenState extends State<PlayScreen> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(widget.game.console.name.toUpperCase(), style: CcType.kicker(10, color: Cc.accent)),
+          TrackedText(widget.game.console.name.toUpperCase(), style: CcType.kicker(10, color: Cc.accent)),
           const SizedBox(height: 4),
-          Text(widget.game.title.toUpperCase(),
+          TrackedText(widget.game.title.toUpperCase(),
               maxLines: lines, overflow: TextOverflow.ellipsis, style: CcType.display(size, color: Cc.fg)),
         ],
       );
 
-  Widget _emuLine() => Text('${widget.game.emulator.name.toUpperCase()}  ·  F11 FULL SCREEN',
+  Widget _emuLine() => TrackedText('${widget.game.emulator.name.toUpperCase()}  ·  F11 FULL SCREEN  ·  PAD: BACK + START MENU',
       maxLines: 1, overflow: TextOverflow.ellipsis, style: CcType.kicker(10, color: Cc.dim));
+
+  /// Leaves the game: the emulator is asked to close first, like Stop.
+  Widget _backButton() => CcIconBox(Icons.arrow_back, _stopping ? null : _stop,
+      tooltip: 'Back (closes the game)', size: 40);
 
   Widget _stopButton({bool expand = false}) => _stopping
       ? CcButton('Stopping…', null, icon: Icons.hourglass_top, expand: expand)
@@ -391,7 +626,7 @@ class _PlayScreenState extends State<PlayScreen> {
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   SizedBox(width: 160, child: TrackLine(null, height: 4)),
                   const SizedBox(height: 12),
-                  Text('CLOSING ${widget.game.emulator.name.toUpperCase()}',
+                  TrackedText('CLOSING ${widget.game.emulator.name.toUpperCase()}',
                       style: CcType.kicker(11, color: Cc.dim)),
                   const SizedBox(height: 6),
                   Text('Letting it save before it quits.', style: CcType.body(12, color: Cc.faint)),
@@ -412,13 +647,13 @@ class _PlayScreenState extends State<PlayScreen> {
                 : Column(mainAxisSize: MainAxisSize.min, children: [
                     SizedBox(width: 160, child: TrackLine(null, height: 4)),
                     const SizedBox(height: 12),
-                    Text('STARTING ${widget.game.emulator.name.toUpperCase()}',
+                    TrackedText('STARTING ${widget.game.emulator.name.toUpperCase()}',
                         style: CcType.kicker(11, color: Cc.dim)),
                   ]),
       );
 }
 
-enum _Tab { info, guide, history, achievements, screens, notes }
+enum _Tab { info, controls, guide, history, achievements, screens, notes }
 
 /// What there is to know about the game while playing it: RomM's details,
 /// the StrategyWiki walkthrough read in place, the game's history from
@@ -435,6 +670,9 @@ class _GuidePanel extends StatefulWidget {
 class _GuidePanelState extends State<_GuidePanel> {
   _Tab _tab = _Tab.info;
 
+  late final Future<KeyBindings?> _keys =
+      KeyBindings.forEmulator(widget.game.emulator.id, widget.game.exePath);
+
   /// The StrategyWiki page open in the Guide tab; null shows the chapters.
   String? _chapter;
 
@@ -447,6 +685,7 @@ class _GuidePanelState extends State<_GuidePanel> {
     final r = rom;
     final tabs = <TabItem<_Tab>>[
       const TabItem(_Tab.info, 'Info'),
+      const TabItem(_Tab.controls, 'Controls'),
       const TabItem(_Tab.guide, 'Guide'),
       const TabItem(_Tab.history, 'History'),
       if (r != null && (r.achievements.isNotEmpty || r.raId != null)) const TabItem(_Tab.achievements, 'Achievements'),
@@ -463,6 +702,7 @@ class _GuidePanelState extends State<_GuidePanel> {
           padding: EdgeInsets.zero,
           children: switch (tab) {
             _Tab.info => _info(),
+            _Tab.controls => _controls(),
             _Tab.achievements => _achievements(context),
             _Tab.screens => _screens(context),
             _Tab.guide => _guide(context),
@@ -483,7 +723,7 @@ class _GuidePanelState extends State<_GuidePanel> {
             width: 96,
             child: Padding(
               padding: const EdgeInsets.only(top: 2),
-              child: Text(k.toUpperCase(), style: CcType.kicker(9, color: Cc.faint)),
+              child: TrackedText(k.toUpperCase(), style: CcType.kicker(9, color: Cc.faint)),
             ),
           ),
           Expanded(child: Text(v, style: CcType.body(12.5, color: Cc.text))),
@@ -516,13 +756,13 @@ class _GuidePanelState extends State<_GuidePanel> {
       if (r.regions.isNotEmpty) _fact('Region', r.regions.join(', ')),
       if (x.hltb.isNotEmpty) ...[
         const SizedBox(height: 10),
-        Text('HOW LONG TO BEAT', style: CcType.kicker(9.5, color: Cc.dim)),
+        TrackedText('HOW LONG TO BEAT', style: CcType.kicker(9.5, color: Cc.dim)),
         const SizedBox(height: 8),
         Wrap(spacing: 20, runSpacing: 8, children: [
           for (final (label, h) in x.hltb)
             Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text(h >= 10 ? '${h.round()} h' : '${h.toStringAsFixed(1)} h', style: CcType.display(20)),
-              Text(label.toUpperCase(), style: CcType.kicker(8.5, color: Cc.faint)),
+              TrackedText(h >= 10 ? '${h.round()} h' : '${h.toStringAsFixed(1)} h', style: CcType.display(20)),
+              TrackedText(label.toUpperCase(), style: CcType.kicker(8.5, color: Cc.faint)),
             ]),
         ]),
       ],
@@ -545,7 +785,7 @@ class _GuidePanelState extends State<_GuidePanel> {
         return ga != gb ? ga - gb : a.order - b.order;
       });
     return [
-      Text('$earned OF $n UNLOCKED', style: CcType.label(11, color: Cc.fg)),
+      TrackedText('$earned OF $n UNLOCKED', style: CcType.label(11, color: Cc.fg)),
       const SizedBox(height: 8),
       TrackLine(earned / n, height: 8),
       if (user?.raUsername == null) ...[
@@ -580,7 +820,7 @@ class _GuidePanelState extends State<_GuidePanel> {
           ]),
         ),
         const SizedBox(width: 8),
-        Text('${a.points}', style: CcType.kicker(10, color: got ? Cc.accent : Cc.faint)),
+        TrackedText('${a.points}', style: CcType.kicker(10, color: got ? Cc.accent : Cc.faint)),
       ]),
     );
   }
@@ -609,6 +849,74 @@ class _GuidePanelState extends State<_GuidePanel> {
     ];
   }
 
+  // -------------------------------------------------------------- controls
+
+  List<Widget> _controls() => [
+        FutureBuilder<KeyBindings?>(
+          future: _keys,
+          builder: (context, snap) {
+            if (snap.connectionState != ConnectionState.done) return _waiting('Reading the key bindings…');
+            final k = snap.data;
+            final emu = widget.game.emulator.name;
+            if (k == null) {
+              return Text(
+                "$emu keeps its controls in its own settings. Use Menus to open them while you play. "
+                'A connected controller usually works straight away.',
+                style: CcType.body(12.5, color: Cc.dim),
+              );
+            }
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              TrackedText('KEYBOARD & CONTROLLER', style: CcType.kicker(9.5, color: Cc.dim)),
+              const SizedBox(height: 10),
+              ControllerDiagram(keys: k.pad, pad: k.controller, consoleId: widget.game.console.id),
+              const SizedBox(height: 8),
+              Text(
+                  '${k.source}. Each button shows its keyboard key, and under it the button on an '
+                  'Xbox-style controller, which $emu sets up by itself.',
+                  style: CcType.body(11, color: Cc.faint)),
+              const SizedBox(height: 14),
+              TrackedText('CONTROLLER SHORTCUTS', style: CcType.kicker(9.5, color: Cc.dim)),
+              const SizedBox(height: 10),
+              _shortcut('Console Cabinet menu (pause, save, load, close)', 'Back + Start'),
+              if (k.menuCombo != null) _shortcut('$emu menu', k.menuCombo!),
+              if (k.menuCombo == 'Start + Select' || k.menuCombo == 'L1 + R1 + Start + Select')
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                      "$emu's own menu uses the same buttons, so both open. Change $emu's combo in its "
+                      'settings (Input › Hotkeys) to keep them apart.',
+                      style: CcType.body(11, color: Cc.warn)),
+                ),
+              if (k.hotkeys.isNotEmpty) ...[
+                const SizedBox(height: 20),
+                TrackedText('KEYBOARD SHORTCUTS', style: CcType.kicker(9.5, color: Cc.dim)),
+                const SizedBox(height: 10),
+                for (final (what, key) in k.hotkeys) _shortcut(what, key),
+                const SizedBox(height: 8),
+                Text("F11 switches between windowed and full screen; that one is Console Cabinet's.",
+                    style: CcType.body(11, color: Cc.faint)),
+              ],
+            ]);
+          },
+        ),
+      ];
+
+  Widget _shortcut(String what, String key) => Container(
+        padding: const EdgeInsets.symmetric(vertical: 7),
+        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Cc.lineFaint))),
+        child: Row(children: [
+          Expanded(child: Text(what, style: CcType.body(12.5, color: Cc.text))),
+          const SizedBox(width: 10),
+          Container(
+            constraints: const BoxConstraints(minWidth: 40),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(border: Border.all(color: Cc.fgA(0.4))),
+            alignment: Alignment.center,
+            child: TrackedText(key, style: CcType.label(11, color: Cc.fg)),
+          ),
+        ]),
+      );
+
   // ------------------------------------------------------- guide & history
 
   Widget _waiting(String what) => Padding(
@@ -633,11 +941,11 @@ class _GuidePanelState extends State<_GuidePanel> {
           switch (b.kind) {
             GuideKind.heading => Padding(
                 padding: const EdgeInsets.only(top: 18, bottom: 8),
-                child: Text(b.text.toUpperCase(), style: CcType.display(17, color: Cc.fg)),
+                child: TrackedText(b.text.toUpperCase(), style: CcType.display(17, color: Cc.fg)),
               ),
             GuideKind.subheading => Padding(
                 padding: const EdgeInsets.only(top: 12, bottom: 6),
-                child: Text(b.text, style: CcType.label(12, color: Cc.accent)),
+                child: TrackedText(b.text, style: CcType.label(12, color: Cc.accent)),
               ),
             GuideKind.paragraph => Padding(
                 padding: const EdgeInsets.only(bottom: 9),
@@ -699,7 +1007,7 @@ class _GuidePanelState extends State<_GuidePanel> {
                   ),
                 ),
               const SizedBox(height: 8),
-              Text(a.title.toUpperCase(), style: CcType.kicker(10, color: Cc.dim)),
+              TrackedText(a.title.toUpperCase(), style: CcType.kicker(10, color: Cc.dim)),
               const SizedBox(height: 8),
               ..._blocks(a.blocks),
               _credit('Wikipedia', 'CC BY-SA 4.0', a.url),
@@ -724,16 +1032,16 @@ class _GuidePanelState extends State<_GuidePanel> {
           },
         ),
         const SizedBox(height: 26),
-        Text('MORE GUIDES', style: CcType.kicker(9.5, color: Cc.dim)),
+        TrackedText('MORE GUIDES', style: CcType.kicker(9.5, color: Cc.dim)),
         const SizedBox(height: 10),
         ..._guides(context),
       ];
 
   Widget _chapters(StrategyGuide g) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('WALKTHROUGH · ${g.pages.length} ${g.pages.length == 1 ? 'PAGE' : 'PAGES'}',
+        TrackedText('WALKTHROUGH · ${g.pages.length} ${g.pages.length == 1 ? 'PAGE' : 'PAGES'}',
             style: CcType.kicker(9.5, color: Cc.dim)),
         const SizedBox(height: 4),
-        Text(g.root, style: CcType.display(18, color: Cc.fg)),
+        TrackedText(g.root, style: CcType.display(18, color: Cc.fg)),
         const SizedBox(height: 12),
         for (final (i, page) in g.pages.indexed)
           InkWell(
@@ -744,7 +1052,7 @@ class _GuidePanelState extends State<_GuidePanel> {
               child: Row(children: [
                 SizedBox(
                   width: 34,
-                  child: Text((i + 1).toString().padLeft(2, '0'), style: CcType.kicker(10, color: Cc.faint)),
+                  child: TrackedText((i + 1).toString().padLeft(2, '0'), style: CcType.kicker(10, color: Cc.faint)),
                 ),
                 Expanded(child: Text(g.chapterName(page), style: CcType.body(13, color: Cc.text))),
                 Icon(Icons.chevron_right, size: 18, color: Cc.dim),
@@ -770,9 +1078,9 @@ class _GuidePanelState extends State<_GuidePanel> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       nav,
       const SizedBox(height: 14),
-      Text('${g.root.toUpperCase()} · ${i + 1} / ${g.pages.length}', style: CcType.kicker(9.5, color: Cc.dim)),
+      TrackedText('${g.root.toUpperCase()} · ${i + 1} / ${g.pages.length}', style: CcType.kicker(9.5, color: Cc.dim)),
       const SizedBox(height: 4),
-      Text(g.chapterName(page), style: CcType.display(20, color: Cc.fg)),
+      TrackedText(g.chapterName(page), style: CcType.display(20, color: Cc.fg)),
       const SizedBox(height: 6),
       FutureBuilder<List<GuideBlock>>(
         future: GameGuides.page(page),
@@ -838,7 +1146,7 @@ class _GuidePanelState extends State<_GuidePanel> {
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(color: Cc.raised, border: Border.all(color: Cc.lineFaint)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text([n.author.isEmpty ? 'Your note' : n.author, if (n.title != null) n.title!].join(' · ').toUpperCase(),
+              TrackedText([n.author.isEmpty ? 'Your note' : n.author, if (n.title != null) n.title!].join(' · ').toUpperCase(),
                   style: CcType.kicker(9, color: Cc.accent)),
               const SizedBox(height: 6),
               SelectableText(n.text, style: CcType.body(12.5, color: Cc.text)),

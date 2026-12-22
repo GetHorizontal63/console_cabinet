@@ -39,6 +39,18 @@ class _ConsoleGamesScreenState extends State<ConsoleGamesScreen> {
   String _query = '';
   _Sort _sort = _Sort.name;
   int _filter = 0; // 0 all, 1 on device, 2 missing
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Opened from the library with "On device" on: start on what's here.
+    if (!_filterSet) {
+      _filterSet = true;
+      if (context.romm.onDeviceOnly) _filter = 1;
+    }
+  }
+
+  bool _filterSet = false;
   int _total = 0;
   bool _loading = false;
   String? _error;
@@ -192,7 +204,7 @@ class _ConsoleGamesScreenState extends State<ConsoleGamesScreen> {
         child: mobile
             ? Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Text('SORT: ${_sort.label.toUpperCase()}', style: CcType.label(9.5, color: Cc.dim)),
+                child: TrackedText('SORT: ${_sort.label.toUpperCase()}', style: CcType.label(9.5, color: Cc.dim)),
               )
             : IgnorePointer(child: CcButton('Sort: ${_sort.label}', () {}, height: 38, fontSize: 10)),
       );
@@ -251,7 +263,7 @@ class _ConsoleGamesScreenState extends State<ConsoleGamesScreen> {
               child: Text('$hiddenCount unidentified ${hiddenCount == 1 ? 'game' : 'games'} hidden',
                   style: CcType.body(12, color: Cc.faint)),
             ),
-            TextButton(onPressed: _showUnidentified, child: Text('SHOW', style: CcType.label(10, color: Cc.accent))),
+            TextButton(onPressed: _showUnidentified, child: TrackedText('SHOW', style: CcType.label(10, color: Cc.accent))),
           ]),
       ];
 
@@ -457,7 +469,7 @@ class _RailBlock extends StatelessWidget {
                 alignment: Alignment.bottomRight,
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(8, 0, 10, 8),
-                  child: Text(text,
+                  child: TrackedText(text,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: selected

@@ -11,6 +11,8 @@ import 'downloader.dart';
 import 'esde.dart';
 import 'installer.dart';
 import 'native_bridge.dart';
+import 'retroarch_cmd.dart';
+import 'win_job.dart';
 
 /// A game started on Windows; the play screen docks and watches it.
 class RunningGame {
@@ -20,6 +22,7 @@ class RunningGame {
     required this.console,
     required this.title,
     this.rom,
+    this.exePath,
   }) : startedAt = DateTime.now() {
     // Nobody reads the emulator's console output; drain it so a chatty
     // emulator never stalls on a full pipe.
@@ -34,6 +37,9 @@ class RunningGame {
 
   /// The RomM game being played, for the play screen's guide panel.
   final Rom? rom;
+
+  /// The emulator's executable, so the play screen can read its key bindings.
+  final String? exePath;
   final DateTime startedAt;
 }
 
@@ -222,15 +228,41 @@ class GameLauncher {
     if (spec == null) {
       // No command line for this emulator (ES-DE has none either): open it on the game's folder.
       final proc = await Process.start(exe, const [], workingDirectory: exeDir);
-      return RunningGame(process: proc, emulator: emu, console: c, title: rom.name, rom: rom);
+      WinJob.adopt(proc.pid);
+      return RunningGame(process: proc, emulator: emu, console: c, title: rom.name, rom: rom, exePath: exe);
     }
     final core = spec.args.any((a) => a.contains('{core}')) ? await _retroArchCore(exeDir, spec, c, onStatus) : '';
     String fill(String a) => a.replaceAll('{rom}', path).replaceAll('{core}', core);
     // Always start windowed: the play screen docks it, or makes it full screen itself.
-    final args = [...spec.windowed, ...spec.args].map(fill).toList();
+    final args = [
+      ...await _dockedSettings(emu, exeDir),
+      ...[...spec.windowed, ...spec.args].map(fill),
+    ];
     onStatus?.call('Starting ${emu.name}…', null);
     final proc = await Process.start(exe, args, workingDirectory: exeDir);
-    return RunningGame(process: proc, emulator: emu, console: c, title: rom.name, rom: rom);
+    // Ends with the app, even if the app is closed or crashes mid-game.
+    WinJob.adopt(proc.pid);
+    return RunningGame(process: proc, emulator: emu, console: c, title: rom.name, rom: rom, exePath: exe);
+  }
+
+  /// Settings layered over the emulator's own for a game played inside the
+  /// app, without changing its saved config. RetroArch pauses whenever its
+  /// window loses focus, which inside the app means every click on the guide
+  /// panel; turn that off for these runs. Also open RetroArch's local
+  /// command port for the play screen's controller menu.
+  Future<List<String>> _dockedSettings(Emulator emu, String exeDir) async {
+    if (emu.id != 'retroarch') return const [];
+    final f = File(p.join(exeDir, 'console-cabinet.cfg'));
+    try {
+      await f.writeAsString('# Written by Console Cabinet for games played inside the app.\n'
+          'pause_nonactive = "false"\n'
+          '# Local command port: the in-game menu pauses, saves, loads and resets through it.\n'
+          'network_cmd_enable = "true"\n'
+          'network_cmd_port = "${RetroArchCmd.port}"\n');
+      return ['--appendconfig=${f.path}'];
+    } catch (_) {
+      return const []; // Read-only install: RetroArch still runs, it just pauses on focus loss.
+    }
   }
 
   // ---------------------------------------------------------------- Android

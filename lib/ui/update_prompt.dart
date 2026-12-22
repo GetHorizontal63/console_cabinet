@@ -106,14 +106,14 @@ class _UpdateDialogState extends State<_UpdateDialog> {
               '${(info?.sizeBytes ?? 0) > 0 ? ' Download size ${formatBytes(info!.sizeBytes)}.' : ''}',
               style: CcType.body(12, color: Cc.dim),
             ),
-            if ((info?.notes ?? '').isNotEmpty) ...[
+            if (_Notes.lines(info?.notes ?? '').isNotEmpty) ...[
               const SizedBox(height: 16),
               const SectionRule("What's new", size: 11),
               const SizedBox(height: 8),
               ConstrainedBox(
                 constraints: const BoxConstraints(maxHeight: 220),
                 child: SingleChildScrollView(
-                  child: Text(info!.notes, style: CcType.body(11.5, color: Cc.dim)),
+                  child: _Notes(info!.notes),
                 ),
               ),
             ],
@@ -132,7 +132,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
           body: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             TrackLine(f, dot: true),
             const SizedBox(height: 8),
-            Text(f == null ? 'Starting…' : '${(f * 100).toInt()}%', style: CcType.label(10.5, color: Cc.mute)),
+            TrackedText(f == null ? 'Starting…' : '${(f * 100).toInt()}%', style: CcType.label(10.5, color: Cc.mute)),
           ]),
           actions: [CcButton('Hide', u.dismiss, height: 38)],
         );
@@ -182,4 +182,54 @@ class _UpdateDialogState extends State<_UpdateDialog> {
         );
     }
   }
+}
+
+/// GitHub release notes, which are Markdown, as plain lines: headings,
+/// bullets and paragraphs. Bold, links and the "Full Changelog" footer that
+/// GitHub adds are left out.
+class _Notes extends StatelessWidget {
+  const _Notes(this.markdown);
+  final String markdown;
+
+  static List<(int, String)> lines(String md) {
+    final out = <(int, String)>[];
+    for (final raw in md.split(RegExp(r'\r?\n'))) {
+      var l = raw.trim();
+      if (l.isEmpty || l.startsWith('**Full Changelog**') || l.startsWith('Full Changelog')) continue;
+      l = l
+          .replaceAllMapped(RegExp(r'\[([^\]]*)\]\([^)]*\)'), (m) => m.group(1)!)
+          .replaceAll(RegExp(r'\*\*|__|`'), '')
+          .replaceAll(RegExp(r'https?://\S+'), '')
+          .trim();
+      final kind = l.startsWith('#') ? 1 : (RegExp(r'^[-*+] ').hasMatch(l) ? 2 : 0);
+      l = l.replaceFirst(RegExp(r'^(#+|[-*+])\s*'), '').trim();
+      if (l.isNotEmpty) out.add((kind, l));
+    }
+    return out;
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        for (final (kind, text) in lines(markdown))
+          switch (kind) {
+            1 => Padding(
+                padding: const EdgeInsets.only(top: 8, bottom: 4),
+                child: TrackedText(text.toUpperCase(), style: CcType.label(10.5, color: Cc.fg)),
+              ),
+            2 => Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8, right: 10),
+                    child: Container(width: 4, height: 4, color: Cc.accent),
+                  ),
+                  Expanded(child: Text(text, style: CcType.body(11.5, color: Cc.dim))),
+                ]),
+              ),
+            _ => Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(text, style: CcType.body(11.5, color: Cc.dim)),
+              ),
+          },
+      ]);
 }

@@ -232,7 +232,7 @@ class NavDesktop extends StatelessWidget {
           child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
             Icon(Icons.bolt, size: 18, color: Cc.onAccent),
             const SizedBox(height: 7),
-            Text(t.label.toUpperCase(), style: CcType.label(12, color: Cc.onAccent, spacing: 0.72)),
+            TrackedText(t.label.toUpperCase(), style: CcType.label(12, color: Cc.onAccent, spacing: 0.72)),
           ]),
         ),
       );
@@ -244,7 +244,7 @@ class NavDesktop extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 15),
           alignment: Alignment.bottomCenter,
           child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text(t.label.toUpperCase(), style: CcType.label(12, color: Cc.fg, spacing: 0.72)),
+            TrackedText(t.label.toUpperCase(), style: CcType.label(12, color: Cc.fg, spacing: 0.72)),
             if (t == ShellTab.downloads && badge > 0) ...[const SizedBox(width: 6), CcTag('$badge', size: 9)],
           ]),
         ),
@@ -299,7 +299,7 @@ class NavMobile extends StatelessWidget {
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
             Icon(Icons.bolt, size: 15, color: Cc.onAccent),
             const SizedBox(height: 5),
-            Text(t.mobileLabel.toUpperCase(), maxLines: 1, style: CcType.label(9.5, color: Cc.onAccent, spacing: 0.6)),
+            TrackedText(t.mobileLabel.toUpperCase(), maxLines: 1, style: CcType.label(9.5, color: Cc.onAccent, spacing: 0.6)),
           ]),
         ),
       );
@@ -310,7 +310,7 @@ class NavMobile extends StatelessWidget {
           onTap: () => onTab(t),
           child: Stack(children: [
             Center(
-              child: Text(t.mobileLabel.toUpperCase(), maxLines: 1, style: CcType.label(9.5, color: Cc.dim, spacing: 0.6)),
+              child: TrackedText(t.mobileLabel.toUpperCase(), maxLines: 1, style: CcType.label(9.5, color: Cc.dim, spacing: 0.6)),
             ),
             if (t == ShellTab.downloads && badge > 0) Positioned(top: 8, right: 6, child: CcTag('$badge', size: 8.5)),
           ]),

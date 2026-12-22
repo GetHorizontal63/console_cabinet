@@ -57,7 +57,7 @@ class _UserFileTileState extends State<UserFileTile> {
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Icon(uf.pickFolder ? Icons.folder_outlined : Icons.key_outlined, size: 20, color: Cc.accent),
           const SizedBox(width: 12),
-          Expanded(child: Text(uf.name.toUpperCase(), style: CcType.label(11.5, color: Cc.fg))),
+          Expanded(child: TrackedText(uf.name.toUpperCase(), style: CcType.label(11.5, color: Cc.fg))),
           const SizedBox(width: 8),
           CcTag(uf.required ? 'Required' : 'Optional', muted: !uf.required),
         ]),

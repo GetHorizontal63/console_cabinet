@@ -100,7 +100,7 @@ class _SetupScreenState extends State<SetupScreen> {
               const SizedBox(width: 14),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(title.toUpperCase(), style: CcType.label(11.5, color: Cc.fg)),
+                  TrackedText(title.toUpperCase(), style: CcType.label(11.5, color: Cc.fg)),
                   const SizedBox(height: 2),
                   Text(subtitle, style: CcType.body(10.5, color: Cc.mute)),
                 ]),

@@ -6,7 +6,8 @@ import '../../ui/romm_widgets.dart';
 import '../../ui/shell.dart';
 import '../../ui/theme.dart';
 
-/// Console grid with console-maker tabs and a "Has games" filter.
+/// Console grid with console-maker tabs, and "On device" and "Has games"
+/// filters.
 class LibraryTab extends StatefulWidget {
   const LibraryTab({super.key, required this.onConnect});
   final VoidCallback onConnect;
@@ -47,12 +48,13 @@ class _LibraryTabState extends State<LibraryTab> {
           .where((c) => _maker == 'All' || c.maker == _maker)
           .map((c) => (c, s.platformFor(c)))
           .where((e) => !_hasGamesOnly || (e.$2?.romCount ?? 0) > 0)
+          .where((e) => !s.onDeviceOnly || s.localCount(e.$1.id) > 0)
           .toList();
       final totalGames = enabled.fold<int>(0, (a, c) => a + (s.platformFor(c)?.romCount ?? 0));
       final tabs = UnderlineTabs<String>(
         items: [
           for (final e in makers.entries)
-            TabItem(e.key, e.key, kicker: e.key == 'All' ? '${e.value} consoles' : '${e.value}'),
+            TabItem(e.key, e.key, kicker: '${e.value}'),
         ],
         selected: _maker,
         onSelected: (m) => setState(() => _maker = m),
@@ -69,11 +71,30 @@ class _LibraryTabState extends State<LibraryTab> {
           (context, i) {
             final (c, p) = consoles[i];
             return ConsoleCard(c,
-                count: p?.romCount, available: p != null, compact: !wide, onTap: () => openConsole(context, c));
+                count: s.onDeviceOnly ? s.localCount(c.id) : p?.romCount,
+                available: p != null,
+                compact: !wide,
+                onTap: () => openConsole(context, c));
           },
           childCount: consoles.length,
         ),
       );
+      final unmatched = s.unmatchedPlatforms;
+      final unmatchedNote = unmatched.isEmpty
+          ? null
+          : Padding(
+              padding: const EdgeInsets.only(top: 28),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                BlockHeader('Not matched to a console · ${unmatched.length}'),
+                const SizedBox(height: 10),
+                Text(
+                  'These RomM platforms have games but no console here picked them up: '
+                  '${unmatched.map((x) => '${x.name} (${x.fsSlug}, ${x.romCount})').join(' · ')}. '
+                  "Pick one for a console in that console's settings.",
+                  style: CcType.body(12, color: Cc.dim),
+                ),
+              ]),
+            );
       final error = _refreshError == null
           ? null
           : Padding(
@@ -83,7 +104,12 @@ class _LibraryTabState extends State<LibraryTab> {
       final empty = consoles.isEmpty
           ? Padding(
               padding: const EdgeInsets.only(top: 40),
-              child: Text(_hasGamesOnly ? 'No consoles here have games yet.' : 'No consoles to show.',
+              child: Text(
+                  s.onDeviceOnly
+                      ? 'No games on this device yet. Download some from a console, or check the ROM folder in Profile.'
+                      : _hasGamesOnly
+                          ? 'No consoles here have games yet.'
+                          : 'No consoles to show.',
                   style: CcType.body(13)),
             )
           : null;
@@ -97,6 +123,9 @@ class _LibraryTabState extends State<LibraryTab> {
             Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
               Expanded(child: Align(alignment: Alignment.centerLeft, child: tabs)),
               const SizedBox(width: 16),
+              CcButton('On device', () => s.setOnDeviceOnly(!s.onDeviceOnly),
+                  height: 36, fontSize: 10, selected: s.onDeviceOnly),
+              const SizedBox(width: 10),
               CcButton('Has games', () => setState(() => _hasGamesOnly = !_hasGamesOnly),
                   height: 36, fontSize: 10, selected: _hasGamesOnly),
               const SizedBox(width: 10),
@@ -106,6 +135,7 @@ class _LibraryTabState extends State<LibraryTab> {
           ]),
           slivers: [
             empty != null ? SliverToBoxAdapter(child: Center(child: empty)) : grid,
+            if (unmatchedNote != null) SliverToBoxAdapter(child: unmatchedNote),
             SliverPadding(
               padding: const EdgeInsets.only(top: 40),
               sliver: SliverToBoxAdapter(
@@ -144,6 +174,9 @@ class _LibraryTabState extends State<LibraryTab> {
               padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
               sliver: SliverToBoxAdapter(
                 child: Row(children: [
+                  CcButton('On device', () => s.setOnDeviceOnly(!s.onDeviceOnly),
+                      height: 36, fontSize: 9.5, selected: s.onDeviceOnly),
+                  const SizedBox(width: 10),
                   CcButton('Has games', () => setState(() => _hasGamesOnly = !_hasGamesOnly),
                       height: 36, fontSize: 9.5, selected: _hasGamesOnly),
                   const Spacer(),
@@ -157,6 +190,11 @@ class _LibraryTabState extends State<LibraryTab> {
               padding: EdgeInsets.fromLTRB(18, 18, 18, MediaQuery.paddingOf(context).bottom + 24),
               sliver: empty != null ? SliverToBoxAdapter(child: empty) : grid,
             ),
+            if (unmatchedNote != null)
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(18, 0, 18, MediaQuery.paddingOf(context).bottom + 24),
+                sliver: SliverToBoxAdapter(child: unmatchedNote),
+              ),
           ]),
         ),
       ]);

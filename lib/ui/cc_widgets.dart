@@ -58,7 +58,7 @@ class CcLogo extends StatelessWidget {
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
         CcGlyph(width: compact ? 22 : 30),
         SizedBox(width: compact ? 10 : 12),
-        Text('CONSOLE\nCABINET', style: CcType.kicker(compact ? 8 : 9, color: Cc.fg, height: 1.6)),
+        TrackedText('CONSOLE\nCABINET', style: CcType.kicker(compact ? 8 : 9, color: Cc.fg, height: 1.6)),
       ]);
 }
 
@@ -110,7 +110,7 @@ class CodeLabel extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) => Text(text.toUpperCase(), style: CcType.code());
+  Widget build(BuildContext context) => TrackedText(text.toUpperCase(), style: CcType.code());
 }
 
 /// Target dot, heavy upper-case title, and an optional second line in [Cc.second].
@@ -134,12 +134,12 @@ class PageTitle extends StatelessWidget {
         SizedBox(width: size >= 36 ? 14 : 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title.toUpperCase(),
+            TrackedText(title.toUpperCase(),
                 maxLines: maxLines, overflow: TextOverflow.ellipsis, style: CcType.display(size)),
             if (second != null)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
-                child: Text(second!.toUpperCase(),
+                child: TrackedText(second!.toUpperCase(),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: CcType.display(math.max(14.0, size * 0.44), color: Cc.second)),
@@ -192,7 +192,7 @@ class SectionRule extends StatelessWidget {
         const _Notch(),
         Padding(
           padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
-          child: Text(label.toUpperCase(), style: CcType.label(size, color: Cc.fg)),
+          child: TrackedText(label.toUpperCase(), style: CcType.label(size, color: Cc.fg)),
         ),
         const Padding(padding: EdgeInsets.only(top: 14), child: _Notch()),
         Expanded(
@@ -214,7 +214,7 @@ class BlockHeader extends StatelessWidget {
         const RingDot(),
         const SizedBox(width: 10),
         Flexible(
-          child: Text(label.toUpperCase(),
+          child: TrackedText(label.toUpperCase(),
               maxLines: 1, overflow: TextOverflow.ellipsis, style: CcType.label(size, color: Cc.fg)),
         ),
         const SizedBox(width: 10),
@@ -275,7 +275,7 @@ class CcButton extends StatelessWidget {
       children: [
         if (icon != null) ...[Icon(icon, size: 16, color: fg), const SizedBox(width: 8)],
         Flexible(
-          child: Text(label.toUpperCase(),
+          child: TrackedText(label.toUpperCase(),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: CcType.label(fontSize, color: fg, spacing: fontSize * 0.22)),
@@ -429,11 +429,11 @@ class UnderlineTabs<T> extends StatelessWidget {
           child: IntrinsicWidth(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
               if (it.kicker != null) ...[
-                Text(it.kicker!.toUpperCase(),
+                TrackedText(it.kicker!.toUpperCase(),
                     textAlign: TextAlign.center, style: CcType.kicker(size * 0.62, color: on ? Cc.fg : Cc.mute)),
                 const SizedBox(height: 3),
               ],
-              Text(it.label.toUpperCase(),
+              TrackedText(it.label.toUpperCase(),
                   textAlign: TextAlign.center, style: CcType.label(size, color: on ? Cc.fg : Cc.mute)),
               const SizedBox(height: 6),
               Container(height: 2, color: on ? Cc.accent : Colors.transparent),
@@ -517,7 +517,7 @@ class CcTag extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: EdgeInsets.symmetric(horizontal: size * 0.75, vertical: size * 0.42),
         color: muted ? const Color(0xD9000000) : Cc.accent,
-        child: Text(text.toUpperCase(),
+        child: TrackedText(text.toUpperCase(),
             maxLines: 1, style: CcType.label(size, color: muted ? Colors.white : Cc.onAccent)),
       );
 }
@@ -612,9 +612,9 @@ class _TrackSliderState extends State<TrackSlider> {
     final shown = widget.format(_v.round());
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       Row(children: [
-        Text(widget.label.toUpperCase(), style: CcType.kicker(8, color: Cc.dim)),
+        TrackedText(widget.label.toUpperCase(), style: CcType.kicker(8, color: Cc.dim)),
         const Spacer(),
-        Text(shown, style: CcType.label(11, color: Cc.fg)),
+        TrackedText(shown, style: CcType.label(11, color: Cc.fg)),
       ]),
       const SizedBox(height: 4),
       Semantics(
@@ -701,9 +701,9 @@ class StatBlock extends StatelessWidget {
         padding: const EdgeInsets.only(left: 14),
         decoration: BoxDecoration(border: Border(left: BorderSide(color: Cc.accent, width: 2))),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          Text(value, style: CcType.display(size)),
+          TrackedText(value, style: CcType.display(size)),
           const SizedBox(height: 4),
-          Text(label.toUpperCase(), style: CcType.kicker(size * 0.23, color: Cc.dim)),
+          TrackedText(label.toUpperCase(), style: CcType.kicker(size * 0.23, color: Cc.dim)),
         ]),
       );
 }
@@ -920,7 +920,7 @@ class _FocusCarouselState<T> extends State<FocusCarousel<T>> {
               const SizedBox(width: 12),
               TargetDot(size: m ? 10 : 12, filled: false),
               const SizedBox(width: 10),
-              Text('${(_i + 1).toString().padLeft(2, '0')} / ${items.length.toString().padLeft(2, '0')}',
+              TrackedText('${(_i + 1).toString().padLeft(2, '0')} / ${items.length.toString().padLeft(2, '0')}',
                   style: CcType.code(color: Cc.dim)),
               const SizedBox(width: 12),
               Expanded(child: Container(height: 1, color: Cc.fgA(0.25))),
@@ -992,7 +992,7 @@ class VersionRail extends StatelessWidget {
       width: width,
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         if (title != null) ...[
-          Text(title!.toUpperCase(), style: CcType.kicker(8, color: Cc.dim)),
+          TrackedText(title!.toUpperCase(), style: CcType.kicker(8, color: Cc.dim)),
           const SizedBox(height: 10),
         ],
         IconButton(
@@ -1048,7 +1048,7 @@ class CcField extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (label != null) ...[
-          Text(label!.toUpperCase(), style: CcType.label(10, color: Cc.dim)),
+          TrackedText(label!.toUpperCase(), style: CcType.label(10, color: Cc.dim)),
           const SizedBox(height: 6),
         ],
         TextField(
@@ -1097,15 +1097,20 @@ class CcDialog extends StatelessWidget {
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               if (kicker != null || code != null)
                 Row(children: [
-                  if (kicker != null) Expanded(child: Text(kicker!.toUpperCase(), style: CcType.kicker(10, color: Cc.fg))),
+                  if (kicker != null) Expanded(child: TrackedText(kicker!.toUpperCase(), style: CcType.kicker(10, color: Cc.fg))),
                   if (code != null) CodeLabel(code!),
                 ]),
               const SizedBox(height: 8),
-              Row(children: [
-                Flexible(child: Text(title.toUpperCase(), style: CcType.display(mobile ? 22 : 28))),
-                const SizedBox(width: 10),
-                const TargetDot(size: 11),
-              ]),
+              // The dot rides on the end of the title's last line, centred on it.
+              Text.rich(
+                TextSpan(text: title.toUpperCase(), children: const [
+                  WidgetSpan(
+                    alignment: PlaceholderAlignment.middle,
+                    child: Padding(padding: EdgeInsets.only(left: 10), child: TargetDot(size: 11)),
+                  ),
+                ]),
+                style: CcType.display(mobile ? 22 : 28),
+              ),
               const SizedBox(height: 16),
               Flexible(child: SingleChildScrollView(child: body)),
               if (actions.isNotEmpty) ...[

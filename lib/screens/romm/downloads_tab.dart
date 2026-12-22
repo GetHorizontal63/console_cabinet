@@ -71,9 +71,9 @@ class DownloadsTab extends StatelessWidget {
                 right: 20,
                 top: size.height * 0.68,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(now == null ? 'IDLE' : 'NOW', style: CcType.kicker(8, color: Cc.fg)),
+                  TrackedText(now == null ? 'IDLE' : 'NOW', style: CcType.kicker(8, color: Cc.fg)),
                   const SizedBox(height: 6),
-                  Text((now?.rom.name ?? 'Queue empty').toUpperCase(),
+                  TrackedText((now?.rom.name ?? 'Queue empty').toUpperCase(),
                       maxLines: 3, overflow: TextOverflow.ellipsis, style: CcType.label(13, color: Cc.fg)),
                   if (now != null) ...[
                     const SizedBox(height: 4),
@@ -173,16 +173,16 @@ class _JobRow extends StatelessWidget {
           decoration: BoxDecoration(border: Border.all(color: Cc.fgA(0.15))),
           child: FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(short.toUpperCase(), style: CcType.label(mobile ? 9 : 10, color: Cc.dim)),
+            child: TrackedText(short.toUpperCase(), style: CcType.label(mobile ? 9 : 10, color: Cc.dim)),
           ),
         ),
         SizedBox(width: mobile ? 12 : 18),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(j.rom.name.toUpperCase(),
+            TrackedText(j.rom.name.toUpperCase(),
                 maxLines: 1, overflow: TextOverflow.ellipsis, style: CcType.label(mobile ? 11.5 : 12.5, color: Cc.fg)),
             SizedBox(height: mobile ? 3 : 5),
-            Text(
+            TrackedText(
               mobile ? status : status.toUpperCase(),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,

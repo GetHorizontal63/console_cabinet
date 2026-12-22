@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app_services.dart';
+import '../ui/pad_navigator.dart';
 import '../ui/romm_actions.dart';
 import '../ui/romm_widgets.dart';
 import '../ui/shell.dart';
@@ -33,11 +34,15 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     ShellNav.tab.value = s.session.connected ? ShellTab.home : ShellTab.emulators;
     ShellNav.tab.addListener(_tabChanged);
+    PadNavigator.onShoulder = _shoulder;
+    PadNavigator.onStart = _padSearch;
     WidgetsBinding.instance.addPostFrameCallback((_) => _startup());
   }
 
   @override
   void dispose() {
+    if (PadNavigator.onShoulder == _shoulder) PadNavigator.onShoulder = null;
+    if (PadNavigator.onStart == _padSearch) PadNavigator.onStart = null;
     ShellNav.tab.removeListener(_tabChanged);
     super.dispose();
   }
@@ -66,6 +71,25 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _select(ShellTab t) => ShellNav.tab.value = t;
 
+  /// The main screen is showing, not a page pushed over it.
+  bool get _onTop => mounted && (ModalRoute.of(context)?.isCurrent ?? true);
+
+  /// LB / RB on a controller: previous / next tab, wrapping round.
+  void _shoulder(int step) {
+    if (!_onTop) return;
+    final tabs = [
+      for (final t in ShellTab.values)
+        if (t != ShellTab.pc || PcLibrary.supported) t,
+    ];
+    final i = tabs.indexOf(ShellNav.tab.value);
+    _select(tabs[((i < 0 ? 0 : i) + step) % tabs.length]);
+  }
+
+  /// Start on a controller: search, when there's a library to search.
+  void _padSearch() {
+    if (_onTop && s.session.connected) openSearch(context);
+  }
+
   @override
   Widget build(BuildContext context) {
     final tab = ShellNav.tab.value;
@@ -74,12 +98,16 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Builder(builder: (context) {
         final wide = isWide(context);
         final pages = IndexedStack(index: tab.index, clipBehavior: Clip.none, children: [
-          HomeTab(onConnect: _connect),
-          LibraryTab(onConnect: _connect),
-          PcLibrary.supported ? const PcGamesTab() : const SizedBox.shrink(),
-          const DownloadsTab(),
-          ConsolesPage(services: s),
-          ProfileTab(onConnect: _connect, onSignedOut: () => _select(ShellTab.home)),
+          for (final (i, page) in [
+            HomeTab(onConnect: _connect),
+            LibraryTab(onConnect: _connect),
+            PcLibrary.supported ? const PcGamesTab() : const SizedBox.shrink(),
+            const DownloadsTab(),
+            ConsolesPage(services: s),
+            ProfileTab(onConnect: _connect, onSignedOut: () => _select(ShellTab.home)),
+          ].indexed)
+            // Controller focus only moves within the tab that's showing.
+            ExcludeFocus(excluding: i != tab.index, child: page),
         ]);
         return ListenableBuilder(
           listenable: s.downloads,

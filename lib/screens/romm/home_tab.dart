@@ -326,7 +326,7 @@ class _HomeTabState extends State<HomeTab> {
                 Row(children: [
                   const TargetDot(size: 14),
                   const SizedBox(width: 10),
-                  Text(f.label.toUpperCase(), style: CcType.label(13, color: Cc.accent)),
+                  TrackedText(f.label.toUpperCase(), style: CcType.label(13, color: Cc.accent)),
                   const SizedBox(width: 12),
                   Flexible(
                     child: Text(f.detail, maxLines: 1, overflow: TextOverflow.ellipsis, style: CcType.body(12, color: Cc.dim)),
@@ -334,10 +334,10 @@ class _HomeTabState extends State<HomeTab> {
                 ]),
                 const SizedBox(height: 18),
               ],
-              Text([rom.platformName, if (rom.releaseYear != null) '${rom.releaseYear}'].join(' · ').toUpperCase(),
+              TrackedText([rom.platformName, if (rom.releaseYear != null) '${rom.releaseYear}'].join(' · ').toUpperCase(),
                   style: CcType.kicker(13, color: Cc.fg)),
               const SizedBox(height: 12),
-              Text(rom.name.toUpperCase(),
+              TrackedText(rom.name.toUpperCase(),
                   maxLines: 2, overflow: TextOverflow.ellipsis, style: CcType.display(math.min(76.0, w * 0.045))),
               if (tags.isNotEmpty) ...[
                 const SizedBox(height: 18),
@@ -483,10 +483,10 @@ class _HomeTabState extends State<HomeTab> {
             right: 16,
             bottom: 14,
             child: Column(children: [
-              Text([rom!.platformName, if (rom.releaseYear != null) '${rom.releaseYear}'].join(' · ').toUpperCase(),
+              TrackedText([rom!.platformName, if (rom.releaseYear != null) '${rom.releaseYear}'].join(' · ').toUpperCase(),
                   textAlign: TextAlign.center, style: CcType.kicker(10, color: Cc.fg)),
               const SizedBox(height: 8),
-              Text(rom.name.toUpperCase(),
+              TrackedText(rom.name.toUpperCase(),
                   textAlign: TextAlign.center,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -555,7 +555,7 @@ class _FeaturedPager extends StatelessWidget {
       SizedBox(
         width: compact ? 160 : 240,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(f.label.toUpperCase(), style: CcType.display(compact ? 17 : 26)),
+          TrackedText(f.label.toUpperCase(), style: CcType.display(compact ? 17 : 26)),
           SizedBox(height: compact ? 4 : 8),
           Text(f.detail, style: CcType.body(compact ? 10.5 : 12)),
         ]),
@@ -626,13 +626,13 @@ class _CarouselCard extends StatelessWidget {
         right: 12,
         bottom: big ? 20 : 16,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(kicker.toUpperCase(),
+          TrackedText(kicker.toUpperCase(),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
               style: CcType.kicker(big ? 9 : 8, color: Colors.white)),
           const SizedBox(height: 6),
-          Text(rom.name.toUpperCase(),
+          TrackedText(rom.name.toUpperCase(),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
@@ -714,16 +714,16 @@ class _PosterRowState extends State<_PosterRow> {
       RingDot(size: m ? 10 : 12),
       SizedBox(width: m ? 10 : 14),
       Flexible(
-        child: Text(widget.title.toUpperCase(),
+        child: TrackedText(widget.title.toUpperCase(),
             maxLines: 1, overflow: TextOverflow.ellipsis, style: CcType.display(m ? 17 : 22)),
       ),
       SizedBox(width: m ? 10 : 14),
-      Text(widget.kicker.toUpperCase(), style: CcType.kicker(m ? 7.5 : 9, color: Cc.dim)),
+      TrackedText(widget.kicker.toUpperCase(), style: CcType.kicker(m ? 7.5 : 9, color: Cc.dim)),
       if (!m) ...[const SizedBox(width: 14), Expanded(child: Container(height: 1, color: Cc.lineFaint))] else const Spacer(),
       if (widget.onSeeAll != null) ...[
         SizedBox(width: m ? 4 : 14),
         m
-            ? TextButton(onPressed: widget.onSeeAll, child: Text('SEE ALL »', style: CcType.label(9.5, color: Cc.fg)))
+            ? TextButton(onPressed: widget.onSeeAll, child: TrackedText('SEE ALL »', style: CcType.label(9.5, color: Cc.fg)))
             : CcButton('See all', widget.onSeeAll,
                 trailingIcon: Icons.keyboard_double_arrow_right, height: 32, fontSize: 10),
       ],

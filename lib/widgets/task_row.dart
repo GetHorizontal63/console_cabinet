@@ -58,9 +58,9 @@ class TaskStatus extends StatelessWidget {
           TrackLine(t.progress, dot: true),
           const SizedBox(height: 4),
           Row(children: [
-            Expanded(child: Text(t.status.toUpperCase(), style: CcType.label(9.5, color: Cc.mute))),
+            Expanded(child: TrackedText(t.status.toUpperCase(), style: CcType.label(9.5, color: Cc.mute))),
             if (t.progress != null)
-              Text('${(t.progress! * 100).toInt()}%', style: CcType.label(9.5, color: Cc.accent)),
+              TrackedText('${(t.progress! * 100).toInt()}%', style: CcType.label(9.5, color: Cc.accent)),
           ]),
         ]),
       );

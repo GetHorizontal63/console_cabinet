@@ -134,12 +134,12 @@ class _PcGamesTabState extends State<PcGamesTab> {
         onSelected: (v) => setState(() => _sort = v),
         itemBuilder: (_) => [
           for (final v in _Sort.values)
-            PopupMenuItem(value: v, child: Text(v.label.toUpperCase(), style: CcType.label(11, color: Cc.fg))),
+            PopupMenuItem(value: v, child: TrackedText(v.label.toUpperCase(), style: CcType.label(11, color: Cc.fg))),
         ],
         child: mobile
             ? Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Text('SORT: ${_sort.label.toUpperCase()}', style: CcType.label(9.5, color: Cc.dim)),
+                child: TrackedText('SORT: ${_sort.label.toUpperCase()}', style: CcType.label(9.5, color: Cc.dim)),
               )
             : IgnorePointer(child: CcButton('Sort: ${_sort.label}', () {}, height: 38, fontSize: 10)),
       );
@@ -197,7 +197,7 @@ class _PcGamesTabState extends State<PcGamesTab> {
       const TargetDot(size: 11),
       const SizedBox(width: 10),
       Flexible(
-        child: Text('LAST PLAYED · ${g.title.toUpperCase()}',
+        child: TrackedText('LAST PLAYED · ${g.title.toUpperCase()}',
             maxLines: 1, overflow: TextOverflow.ellipsis, style: CcType.label(10.5, color: Cc.fg)),
       ),
       const SizedBox(width: 12),

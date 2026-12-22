@@ -5,6 +5,7 @@ import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:path/path.dart' as p;
 
 import '../models/catalog.dart';
+import 'device_library.dart';
 import 'game_keys.dart';
 import 'romm_client.dart';
 import 'romm_models.dart';
@@ -15,7 +16,12 @@ import 'romm_store.dart';
 /// device, and an image cache that uses the same connection rules as the API.
 /// Ported from romm_to_esde_downloader's AppContainer.
 class RommSession extends ChangeNotifier {
-  RommSession(this.store, this._catalog);
+  RommSession(this.store, this._catalog) {
+    device = DeviceLibrary(this);
+  }
+
+  /// The games in this device's console folders, matched to RomM.
+  late final DeviceLibrary device;
 
   final RommStore store;
   final Catalog Function() _catalog;
@@ -253,24 +259,28 @@ class RommSession extends ChangeNotifier {
   Future<void> rescan() async {
     final byConsole = <String, Set<String>>{};
     final keys = <String, Set<String>>{};
+    final files = <String, List<DeviceFile>>{};
     for (final c in consoles) {
       final dir = Directory(folderFor(c));
       try {
         if (!await dir.exists()) continue;
         final names = <String>{};
+        final list = <DeviceFile>[];
         await for (final e in dir.list(followLinks: false)) {
           final name = p.basename(e.path);
           if (name.startsWith('.') || name.toLowerCase().endsWith('.part')) continue;
           names.add(name.toLowerCase());
+          list.add(DeviceFile(name, isDir: e is Directory));
           final k = GameKeys.key(name, stripExtension: e is! Directory);
           if (k.length >= 3) keys.putIfAbsent(k, () => {}).add(c.id);
         }
         byConsole[c.id] = names;
+        files[c.id] = list;
       } catch (_) {
         // Unreadable folder (permission not granted yet): treat as empty.
       }
     }
-    index = DeviceIndex(byConsole: byConsole, keyConsoles: keys);
+    index = DeviceIndex(byConsole: byConsole, keyConsoles: keys, files: files);
     notifyListeners();
   }
 

@@ -191,7 +191,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
     final wide = isWide(context);
     final active = context.romm.connected ? ShellTab.profile : null;
     if (wide) {
-      final w = MediaQuery.sizeOf(context).width;
+      final w = DesktopWidth.widthFor(MediaQuery.sizeOf(context).width); // the content column, not the window
       final panelLeft = (w * 0.18).clamp(40.0, 360.0).toDouble();
       final formLeft = (w * 0.444) < panelLeft + 280 ? panelLeft + 280 : w * 0.444;
       return PushedFrame(

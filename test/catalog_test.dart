@@ -2,12 +2,14 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:console_cabinet/models/catalog.dart';
+import 'package:console_cabinet/romm/device_library.dart';
 import 'package:console_cabinet/romm/game_keys.dart';
 import 'package:console_cabinet/romm/romm_models.dart';
 import 'package:console_cabinet/romm/romm_store.dart';
 import 'package:console_cabinet/services/app_updater.dart';
 import 'package:console_cabinet/services/file_validators.dart';
 import 'package:console_cabinet/services/readiness.dart';
+import 'package:console_cabinet/ui/console_art.dart';
 import 'package:console_cabinet/ui/svg_css.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -322,5 +324,61 @@ void main() {
       expect(r.state, Readiness.ready);
       expect(r.found, ['Mine']);
     });
+  });
+
+  test('every console photo the wheel uses is bundled', () {
+    var withArt = 0;
+    for (final c in catalog.consoles) {
+      final art = consoleArt(c.id);
+      if (art == null) continue;
+      withArt++;
+      expect(File(art).existsSync(), isTrue, reason: art);
+    }
+    expect(withArt, greaterThanOrEqualTo(24));
+  });
+
+  group('device library', () {
+    Rom rom(int id, String name, String file) => Rom.fromHistoryJson({'id': id, 'name': name, 'fs_name': file});
+    final candidates = [
+      rom(1, 'Desert Strike: Return to the Gulf', 'Desert Strike - Return to the Gulf (Europe).gb'),
+      rom(2, 'Desert Strike: Return to the Gulf', 'Desert Strike - Return to the Gulf (USA).gb'),
+      rom(3, 'Super Mario Land', 'Super Mario Land (World).gb'),
+    ];
+
+    test('the same file name wins', () {
+      expect(matchDeviceFile(const DeviceFile('Desert Strike - Return to the Gulf (Europe).gb'), candidates)?.id, 1);
+    });
+
+    test('otherwise the same title, preferring the USA version', () {
+      expect(matchDeviceFile(const DeviceFile('desert_strike_return_to_the_gulf.gb'), candidates)?.id, 2);
+      expect(matchDeviceFile(const DeviceFile('Desert Strike - Return to the Gulf [!].gb'), candidates)?.id, 2);
+      expect(matchDeviceFile(const DeviceFile('Super Mario Land', isDir: true), candidates)?.id, 3);
+    });
+
+    test('nothing close is no match', () {
+      expect(matchDeviceFile(const DeviceFile('Tetris (World).gb'), candidates), isNull);
+    });
+
+    test('notes, art and saves are not games', () {
+      expect(isGameFile(const DeviceFile('systeminfo.txt')), isFalse);
+      expect(isGameFile(const DeviceFile('Pokemon Red.sav')), isFalse);
+      expect(isGameFile(const DeviceFile('media', isDir: true)), isFalse);
+      expect(isGameFile(const DeviceFile('game.iso.part')), isFalse);
+      expect(isGameFile(const DeviceFile('Pokemon Red (USA).gb')), isTrue);
+      expect(isGameFile(const DeviceFile('Final Fantasy VII', isDir: true)), isTrue);
+    });
+
+    test('an unmatched file is shown under a clean title', () {
+      final c = catalog.consoles.first;
+      expect(DeviceGame(c, const DeviceFile('Tetris (World) (Rev 1).gb'), null).title, 'Tetris');
+    });
+  });
+
+  test('cover shapes round-trip and default to 3:4', () {
+    expect(CoverShape.byName(null), CoverShape.portrait);
+    expect(CoverShape.byName('square').ratio, 1);
+    final cfg = ConsoleConfig('gb')..coverShape = CoverShape.square;
+    expect(ConsoleConfig.fromJson('gb', cfg.toJson()).coverShape, CoverShape.square);
+    expect(ConsoleConfig('nes').toJson().containsKey('cover_shape'), isFalse);
   });
 }

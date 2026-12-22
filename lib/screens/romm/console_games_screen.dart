@@ -9,6 +9,7 @@ import '../../ui/romm_actions.dart';
 import '../../ui/romm_widgets.dart';
 import '../../ui/shell.dart';
 import '../../ui/theme.dart';
+import 'library_tab.dart' show DevicePoster;
 
 enum _Sort {
   name('Name', 'name', 'asc'),
@@ -61,7 +62,7 @@ class _ConsoleGamesScreenState extends State<ConsoleGamesScreen> {
   void initState() {
     super.initState();
     _scroll.addListener(() {
-      if (_scroll.position.extentAfter < 600 && _roms.length < _total) _loadPage(reset: false);
+      if (_filter != 1 && _scroll.position.extentAfter < 600 && _roms.length < _total) _loadPage(reset: false);
     });
   }
 
@@ -74,6 +75,8 @@ class _ConsoleGamesScreenState extends State<ConsoleGamesScreen> {
   }
 
   void _maybeReload(String platformIds, int libVersion) {
+    // "On device" reads the device library, not the server: no server load for it.
+    if (_filter == 1) return;
     final key = '$platformIds|$_query|${_sort.name}|$libVersion';
     if (key == _loadedFor) return;
     _loadedFor = key;
@@ -212,11 +215,11 @@ class _ConsoleGamesScreenState extends State<ConsoleGamesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return RommBuilder(builder: (context) {
+    return RommBuilder(builder: (context) => ListenableBuilder(listenable: (context.romm.device..ensure()), builder: (context, _) {
       final s = context.romm;
       final console = s.consoleById(widget.consoleId);
       if (console == null) {
-        return const PushedFrame(active: ShellTab.library, child: EmptyState('Unknown console'));
+        return const PushedFrame(active: ShellTab.consoles, child: EmptyState('Unknown console'));
       }
       final platform = s.platformFor(console);
       _maybeReload(s.platformsFor(console).map((x) => x.id).join(','), s.libraryVersion);
@@ -226,15 +229,21 @@ class _ConsoleGamesScreenState extends State<ConsoleGamesScreen> {
       // Versions of the same game collapse into one tile; the game page lets the user choose.
       final groups = groupRoms(_roms.where(s.shown));
       final owned = {for (final g in groups) g.key: s.ownership(g.versions, console.id)};
-      final onDevice = owned.values.where((o) => o.here).length;
+      // On device: straight from the device library (this console's folder),
+      // so it's complete without paging through the server.
+      final q = _query.toLowerCase();
+      final local = [
+        for (final g in s.device.gamesFor(console.id))
+          if (q.isEmpty || g.title.toLowerCase().contains(q)) g,
+      ];
+      final onDevice = s.device.gamesFor(console.id).length;
       final more = _roms.length < _total ? '+' : '';
-      final shown = groups.where((g) {
-        final here = owned[g.key]?.here == true;
-        return switch (_filter) { 1 => here, 2 => !here, _ => true };
-      }).toList();
+      final shown = _filter == 1
+          ? const <GameGroup>[]
+          : groups.where((g) => _filter != 2 || owned[g.key]?.here != true).toList();
 
       // Hidden (unidentified) games can leave a page with too few tiles to scroll; keep fetching.
-      if (!_loading && _error == null && shown.length < 24 && _roms.length < _total) {
+      if (_filter != 1 && !_loading && _error == null && shown.length < 24 && _roms.length < _total) {
         scheduleMicrotask(() {
           if (mounted) _loadPage(reset: false);
         });
@@ -243,7 +252,7 @@ class _ConsoleGamesScreenState extends State<ConsoleGamesScreen> {
       final counts = [
         '${groups.length}$more',
         '$onDevice',
-        '${groups.length - onDevice}$more',
+        '${groups.where((g) => owned[g.key]?.here != true).length}$more',
       ];
       final subtitle = platform == null
           ? 'Not found on server'
@@ -278,6 +287,22 @@ class _ConsoleGamesScreenState extends State<ConsoleGamesScreen> {
             ),
           );
         }
+        if (_filter == 1) {
+          if (local.isEmpty) {
+            return SliverToBoxAdapter(
+              child: s.device.loading
+                  ? const Loading(height: 200)
+                  : EmptyState(_query.isNotEmpty ? 'No matches for "$_query".' : 'No ${console.shortName} games on this device yet.'),
+            );
+          }
+          return SliverGrid(
+            gridDelegate: squareGrid(extent: maxTile + 30, gap: gap),
+            delegate: SliverChildBuilderDelegate(
+              (context, i) => CoverCell(consoleId: console.id, child: DevicePoster(local[i], titleSize: titleSize)),
+              childCount: local.length,
+            ),
+          );
+        }
         if (_roms.isEmpty && _loading) return const SliverToBoxAdapter(child: Loading(height: 200));
         if (shown.isEmpty && !_loading && hiddenCount > 0 && _roms.length >= _total) {
           return SliverToBoxAdapter(
@@ -291,17 +316,15 @@ class _ConsoleGamesScreenState extends State<ConsoleGamesScreen> {
           );
         }
         return SliverGrid(
-          gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-            maxCrossAxisExtent: maxTile,
-            mainAxisExtent: tileH,
-            crossAxisSpacing: gap,
-            mainAxisSpacing: gap,
-          ),
+          gridDelegate: squareGrid(extent: maxTile + 30, gap: gap),
           delegate: SliverChildBuilderDelegate(
             (context, i) {
               if (i >= shown.length) return const Loading();
               final g = shown[i];
-              return GroupPoster(g, consoleId: console.id, titleSize: titleSize, onTap: () => openGame(context, g));
+              return CoverCell(
+                consoleId: console.id,
+                child: GroupPoster(g, consoleId: console.id, titleSize: titleSize, onTap: () => openGame(context, g)),
+              );
             },
             childCount: shown.length + (_loading ? 1 : 0),
           ),
@@ -319,7 +342,7 @@ class _ConsoleGamesScreenState extends State<ConsoleGamesScreen> {
 
       if (wide) {
         return PushedFrame(
-          active: ShellTab.library,
+          active: ShellTab.consoles,
           child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Expanded(
               child: DesktopPage(
@@ -363,7 +386,7 @@ class _ConsoleGamesScreenState extends State<ConsoleGamesScreen> {
 
       final top = MediaQuery.paddingOf(context).top;
       return PushedFrame(
-        active: ShellTab.library,
+        active: ShellTab.consoles,
         action: CcButton('Download all missing', platform == null ? null : _downloadAllMissing,
             kind: CcButtonKind.accent, height: 46, fontSize: 10, expand: true),
         child: Stack(children: [
@@ -427,7 +450,7 @@ class _ConsoleGamesScreenState extends State<ConsoleGamesScreen> {
           ]),
         ]),
       );
-    });
+    }));
   }
 }
 

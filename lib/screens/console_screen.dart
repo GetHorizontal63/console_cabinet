@@ -157,7 +157,7 @@ class _ConsoleScreenState extends State<ConsoleScreen> {
     final second = names.isEmpty ? 'No ${os.label} emulator yet' : names.join(' · ');
 
     if (wide) {
-      final w = MediaQuery.sizeOf(context).width;
+      final w = DesktopWidth.widthFor(MediaQuery.sizeOf(context).width); // the content column, not the window
       final left = (w * 0.08).clamp(40.0, 160.0).toDouble();
       return PushedFrame(
         active: ShellTab.emulators,

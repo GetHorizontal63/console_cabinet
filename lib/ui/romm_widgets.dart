@@ -10,6 +10,7 @@ import '../romm/game_keys.dart';
 import '../romm/rom_download_queue.dart';
 import '../romm/romm_models.dart';
 import '../romm/romm_session.dart';
+import '../romm/romm_store.dart';
 import 'cc_widgets.dart';
 import 'pad_navigator.dart';
 import 'romm_actions.dart';
@@ -442,7 +443,11 @@ class Poster extends StatefulWidget {
     this.titleSize = 11,
     this.art,
     this.onSecondary,
+    this.badge,
   });
+
+  /// Top-right corner: which console the game is for ([ConsoleBadge]).
+  final Widget? badge;
 
   /// Long press or right-click (e.g. game details when a tap plays).
   final VoidCallback? onSecondary;
@@ -503,6 +508,7 @@ class _PosterState extends State<Poster> {
                 ),
               ),
               if (widget.tag != null) Positioned(left: 0, top: 0, child: widget.tag!),
+              if (widget.badge != null) Positioned(right: 0, top: 0, child: widget.badge!),
               Positioned(
                 left: 6,
                 right: 6,
@@ -540,7 +546,8 @@ class _PosterState extends State<Poster> {
 /// A game on this device plays on tap, like ES-DE; long press or right-click
 /// opens its page. [onTap] is what opens the page.
 class GroupPoster extends StatelessWidget {
-  const GroupPoster(this.group, {super.key, this.consoleId, this.titleSize = 11, this.platformKicker = false, this.onTap});
+  const GroupPoster(this.group,
+      {super.key, this.consoleId, this.titleSize = 11, this.platformKicker = false, this.onTap, this.consoleBadge = false});
   final GameGroup group;
   final String? consoleId;
   final double titleSize;
@@ -548,6 +555,9 @@ class GroupPoster extends StatelessWidget {
   /// Show the platform in the kicker (search results, mixed rows).
   final bool platformKicker;
   final VoidCallback? onTap;
+
+  /// Show the console in the top-right corner.
+  final bool consoleBadge;
 
   @override
   Widget build(BuildContext context) {
@@ -566,9 +576,54 @@ class GroupPoster extends StatelessWidget {
       titleSize: titleSize,
       onTap: playId != null ? () => playGroup(context, group, playId) : details,
       onSecondary: playId != null ? details : null,
+      badge: consoleBadge && console != null ? ConsoleBadge(console, size: titleSize) : null,
     );
   }
 }
+
+/// A controller icon and the console's short name, for a poster's corner.
+class ConsoleBadge extends StatelessWidget {
+  const ConsoleBadge(this.console, {super.key, this.size = 11});
+  final Console console;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: console.name,
+        child: Container(
+          padding: EdgeInsets.symmetric(horizontal: size * 0.45, vertical: size * 0.3),
+          color: const Color(0xD90B0B0D),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.sports_esports, size: size * 1.25, color: Cc.accent),
+            SizedBox(width: size * 0.35),
+            TrackedText(console.shortName.toUpperCase(), style: CcType.label(size * 0.72, color: Colors.white)),
+          ]),
+        ),
+      );
+}
+
+/// A square grid cell holding a cover in its console's shape (Console
+/// settings → Box art), centred, so mixed shapes still line up in a grid.
+class CoverCell extends StatelessWidget {
+  const CoverCell({super.key, required this.consoleId, required this.child});
+  final String? consoleId;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final shape = consoleId == null ? CoverShape.portrait : context.romm.store.console(consoleId!).coverShape;
+    return Center(child: AspectRatio(aspectRatio: shape.ratio, child: child));
+  }
+}
+
+/// Grid layout for [CoverCell]s: square cells about [extent] wide.
+SliverGridDelegate squareGrid({required double extent, required double gap}) =>
+    SliverGridDelegateWithMaxCrossAxisExtent(
+      maxCrossAxisExtent: extent,
+      childAspectRatio: 1,
+      crossAxisSpacing: gap,
+      mainAxisSpacing: gap,
+    );
 
 /// Console card: platform art, maker, short name and game count. Lights up
 /// with the accent on hover or focus.

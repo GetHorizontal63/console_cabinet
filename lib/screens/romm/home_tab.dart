@@ -8,6 +8,7 @@ import '../../romm/featured.dart';
 import '../../romm/game_keys.dart';
 import '../../romm/romm_models.dart';
 import '../../ui/cc_widgets.dart';
+import '../../ui/console_art.dart';
 import '../../ui/romm_actions.dart';
 import '../../ui/romm_widgets.dart';
 import '../../ui/shell.dart';
@@ -184,6 +185,24 @@ class _HomeTabState extends State<HomeTab> {
               mobile: !wide,
               onOpen: (g) => openGame(context, g),
               card: (context, g, centre) => _CarouselCard(g, big: wide),
+            ),
+          ),
+        ],
+        if (_data.rows.length > 1) ...[
+          SizedBox(height: wide ? 70 : 34),
+          SectionRule('Consoles', size: wide ? 13 : 11.5),
+          SizedBox(height: wide ? 40 : 24),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: pad),
+            child: FocusCarousel<(Console, int)>(
+              items: [
+                // The user's console order (A–Z or launch year), with game counts.
+                for (final c in sortConsoles(_data.rows.map((r) => r.$1), context.services.settings.consoleSort))
+                  (c, s.romCountFor(c) > 0 ? s.romCountFor(c) : _data.rows.firstWhere((r) => r.$1.id == c.id).$2.length),
+              ],
+              mobile: !wide,
+              onOpen: (e) => openConsole(context, e.$1),
+              card: (context, e, centre) => ConsoleWheelCard(e.$1, games: e.$2, big: wide, centre: centre),
             ),
           ),
         ],

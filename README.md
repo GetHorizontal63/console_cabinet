@@ -98,7 +98,7 @@ Project home: **https://github.com/GetHorizontal63/console_cabinet**
 |:-:|---|---|
 | 1 | **Logo** | Goes back to **Home** from anywhere. |
 | 2 | **Search** | Searches every game on your RomM server. |
-| 3 | **Tabs** | **Home**, **Library** (your consoles), **PC games** (Windows), **Downloads** (the number shows active downloads), **Emulators** (setup) and **Profile** (settings). |
+| 3 | **Tabs** | **Home**, **Library** (the games on this device), **Consoles** (everything on your RomM server, to download from), **PC games** (Windows), **Downloads** (the number shows active downloads), **Emulators** (setup) and **Profile** (settings). |
 | 4 | **Featured pick** | *Must play*, release anniversaries and other picks from your library. The game's screenshot fills the hero, with its genres, rating, summary and box art. The dashes at the bottom switch between picks. |
 | 5 | **Actions** | **Play** (on this device) or **Download**, and **View game** for its page. |
 | 6 | **A game on this device** | Marked **On device**. **Click to play.** Right-click (or long press on Android) opens its page. |
@@ -190,6 +190,12 @@ On Android, saving to a shared folder needs **All files access**; the app asks t
 
 ---
 
+### Your library
+
+**Library** lists only the games in this device's console folders, so it opens quickly even with a large server. Each file is matched to RomM once for its name and box art, and the match is remembered. Files RomM doesn't know still show, under a cleaned-up file name, and still play. Each card shows a controller badge with its console in the top-right corner. Press refresh to look through the folders again and retry files that had no match.
+
+Game grids use square cells. Each console's covers keep their own shape inside the cell: choose **3:4**, **4:5**, **1:1**, **4:3** or **16:9** in **Consoles → a console → settings → Box art**.
+
 ### Step 5: Download a game
 
 <img src="docs/img/game-page.jpg" alt="A game page with version tabs, Play, Re-download and Delete buttons, the cover marked On device, and tracking panels">
@@ -199,7 +205,7 @@ On Android, saving to a shared folder needs **All files access**; the app asks t
 3. The cover shows **On device** (3). If another console's folder already has the same game, it shows that console instead, for example **On PS2**.
 4. **Tracking** (4) is saved back to RomM: now playing, backlog, status, rating, difficulty, completion and RetroAchievements progress.
 
-**Library → a console → Download all missing** fetches one preferred version of every game you don't have yet. Two downloads run at a time. On Android they keep going in the background, with a notification that has **Cancel all**.
+**Consoles → a console → Download all missing** fetches one preferred version of every game you don't have yet. Two downloads run at a time. On Android they keep going in the background, with a notification that has **Cancel all**.
 
 ---
 
@@ -335,7 +341,7 @@ On devices with a second built-in screen (AYN Thor, Retroid Pocket DS and simila
 <td width="380"><img src="docs/img/console-settings.png" width="360" alt="PlayStation 2 console settings: Emulator, Download folder and Archives"></td>
 <td>
 
-Open **Library → a console → settings**.
+Open **Consoles → a console → settings**.
 
 1. **Emulator:** **Automatic** uses the catalog's first emulator for your OS that has a launch rule.
 2. Or pick one by name. Games then always start in that emulator.
@@ -618,7 +624,7 @@ lib/services/user_file_importer.dart  Checking and placing your own files
 lib/services/pc_library.dart      Steam, GOG and Epic detection and launch
 lib/services/app_updater.dart     Release watcher and self-update
 lib/screens/play_screen.dart      Windows play screen (windowed, wide, full screen)
-lib/screens/romm/                 Home, Library, game page, downloads, profile, settings
+lib/screens/romm/                 Home, Library, Consoles, game page, downloads, profile, settings
 lib/ui/                           Theme, shared widgets, navigation, desktop width
 platform/android/kotlin/          Native Android: downloads, archives, game launcher
 catalog/catalog.json              Everything the app installs, and how games start

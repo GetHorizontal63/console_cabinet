@@ -91,7 +91,10 @@ List<GameGroup> groupRoms(Iterable<Rom> roms) {
 
 /// Snapshot of what is on the device, across every console folder.
 class DeviceIndex {
-  const DeviceIndex({this.byConsole = const {}, this.keyConsoles = const {}});
+  const DeviceIndex({this.byConsole = const {}, this.keyConsoles = const {}, this.files = const {}});
+
+  /// Console id -> entries in that console's folder, names as they are on disk.
+  final Map<String, List<DeviceFile>> files;
 
   /// Console id -> lower-cased entry names in that console's folder.
   final Map<String, Set<String>> byConsole;
@@ -100,6 +103,18 @@ class DeviceIndex {
   final Map<String, Set<String>> keyConsoles;
 
   Set<String> namesIn(String? consoleId) => consoleId == null ? const {} : byConsole[consoleId] ?? const {};
+}
+
+/// One entry in a console's folder: a game file, or a folder holding one.
+class DeviceFile {
+  const DeviceFile(this.name, {this.isDir = false});
+  final String name;
+  final bool isDir;
+
+  String get lower => name.toLowerCase();
+
+  /// Normalised title, for matching against RomM.
+  String get key => GameKeys.key(name, stripExtension: !isDir);
 }
 
 /// [exact]: this exact ROM file is in this console's folder.

@@ -98,18 +98,17 @@ class _SearchScreenState extends State<SearchScreen> {
     return SliverPadding(
       padding: EdgeInsets.only(bottom: bottom),
       sliver: SliverGrid(
-        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-          maxCrossAxisExtent: wide ? 170 : 130,
-          mainAxisExtent: wide ? 181 : 150,
-          crossAxisSpacing: wide ? 16 : 10,
-          mainAxisSpacing: wide ? 16 : 10,
-        ),
+        gridDelegate: squareGrid(extent: wide ? 200 : 160, gap: wide ? 16 : 10),
         delegate: SliverChildBuilderDelegate(
-          (context, i) => GroupPoster(
-            _results[i],
-            platformKicker: true,
-            titleSize: wide ? 10.5 : 9.5,
-            onTap: () => openGame(context, _results[i]),
+          (context, i) => CoverCell(
+            consoleId: context.romm.consoleForPlatform(_results[i].primary.platformId)?.id,
+            child: GroupPoster(
+              _results[i],
+              platformKicker: true,
+              consoleBadge: true,
+              titleSize: wide ? 10.5 : 9.5,
+              onTap: () => openGame(context, _results[i]),
+            ),
           ),
           childCount: _results.length,
         ),

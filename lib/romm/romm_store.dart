@@ -40,6 +40,24 @@ class RommConfig {
 }
 
 /// Per-console download settings, as in romm_to_esde_downloader's console settings.
+/// The shape of a console's box art in game grids. Grid cells are square;
+/// each cover keeps its console's shape and fits inside the cell.
+enum CoverShape {
+  portrait('3:4', 3 / 4),
+  tall('4:5', 4 / 5),
+  square('1:1', 1),
+  landscape('4:3', 4 / 3),
+  wide('16:9', 16 / 9);
+
+  const CoverShape(this.label, this.ratio);
+  final String label;
+
+  /// Width over height.
+  final double ratio;
+
+  static CoverShape byName(String? v) => values.where((s) => s.name == v).firstOrNull ?? portrait;
+}
+
 class ConsoleConfig {
   ConsoleConfig(this.consoleId);
 
@@ -50,7 +68,8 @@ class ConsoleConfig {
     ..unzip = j['unzip'] as bool?
     ..deleteArchiveAfterExtract = j['delete_archive'] as bool? ?? true
     ..extractIntoGameFolder = j['game_folder'] as bool? ?? false
-    ..platformIdOverride = j['platform_id'] as int?;
+    ..platformIdOverride = j['platform_id'] as int?
+    ..coverShape = CoverShape.byName(j['cover_shape'] as String?);
 
   final String consoleId;
 
@@ -73,7 +92,11 @@ class ConsoleConfig {
   /// Use this RomM platform instead of matching by slug.
   int? platformIdOverride;
 
+  /// How this console's box art is shaped in game grids.
+  CoverShape coverShape = CoverShape.portrait;
+
   Map<String, dynamic> toJson() => {
+        if (coverShape != CoverShape.portrait) 'cover_shape': coverShape.name,
         'enabled': enabled,
         if (folderName != null) 'folder': folderName,
         if (customDir != null) 'custom_dir': customDir,
@@ -120,6 +143,8 @@ class RommStore {
   static const _kConsoles = 'romm_console_configs';
   static const _kInstalled = 'romm_installed';
   static const _kShowUnidentified = 'romm_show_unidentified';
+  static const _kDeviceRoms = 'romm_device_roms';
+  static const _kDeviceMisses = 'romm_device_misses';
   static const _sPass = 'romm_password';
   static const _sToken = 'romm_token';
 
@@ -254,6 +279,24 @@ class RommStore {
 
   Future<void> saveDownloadHistory(List<Map<String, dynamic>> jobs) =>
       jobs.isEmpty ? _prefs.remove(_kHistory) : _prefs.setString(_kHistory, jsonEncode(jobs));
+
+  // ------------------------------------------------------------------ device library
+
+  /// RomM details (name, cover, file) of games found on this device, by rom
+  /// id, so the Library shows them without asking the server again.
+  Map<int, Rom> get deviceRoms => {
+        for (final e in _readMap(_kDeviceRoms).entries)
+          if (int.tryParse(e.key) != null && e.value is Map)
+            int.parse(e.key): Rom.fromHistoryJson((e.value as Map).cast<String, dynamic>()),
+      };
+
+  Future<void> saveDeviceRoms(Map<int, Rom> roms) => _prefs.setString(
+      _kDeviceRoms, jsonEncode({for (final e in roms.entries) '${e.key}': e.value.toHistoryJson()}));
+
+  /// Local files ("console|name", lower case) RomM had no match for; not
+  /// searched again until the user refreshes the Library.
+  Set<String> get deviceMisses => {...?_prefs.getStringList(_kDeviceMisses)};
+  Future<void> saveDeviceMisses(Set<String> v) => _prefs.setStringList(_kDeviceMisses, v.toList());
 
   /// True when files for [rom] appear in the folder listing (by record, else by file name).
   bool isInstalled(Rom rom, Set<String> names) {

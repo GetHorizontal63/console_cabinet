@@ -41,7 +41,7 @@ class _ConsoleSettingsScreenState extends State<ConsoleSettingsScreen> {
     return RommBuilder(builder: (context) {
       final s = context.romm;
       final c = s.consoleById(widget.consoleId);
-      if (c == null) return const PushedFrame(active: ShellTab.library, child: EmptyState('Unknown console'));
+      if (c == null) return const PushedFrame(active: ShellTab.consoles, child: EmptyState('Unknown console'));
       final cfg = s.store.console(c.id);
       final esde = s.defaultFolder(c);
       if (!_folderInit) {
@@ -168,6 +168,19 @@ class _ConsoleSettingsScreenState extends State<ConsoleSettingsScreen> {
         ),
       );
 
+      final boxArt = SettingBlock(
+        header: 'Box art',
+        title: 'Cover shape · ${cfg.coverShape.label}',
+        subtitle: 'How ${c.shortName} covers are shaped in game grids. Grid cells stay square and each cover '
+            'fits inside, so consoles with different shapes still line up.',
+        child: UnderlineTabs<CoverShape>(
+          size: 11,
+          items: [for (final v in CoverShape.values) TabItem(v, v.label)],
+          selected: cfg.coverShape,
+          onSelected: (v) => _save(cfg..coverShape = v),
+        ),
+      );
+
       final services = context.services;
       final os = HostOs.current;
       final emus = services.catalog.emulatorsFor(c, os);
@@ -209,10 +222,10 @@ class _ConsoleSettingsScreenState extends State<ConsoleSettingsScreen> {
       );
 
       if (wide) {
-        final w = MediaQuery.sizeOf(context).width;
+        final w = DesktopWidth.widthFor(MediaQuery.sizeOf(context).width); // the content column, not the window
         final left = (w * 0.08).clamp(40.0, 160.0).toDouble();
         return PushedFrame(
-          active: ShellTab.library,
+          active: ShellTab.consoles,
           child: ListView(padding: EdgeInsets.fromLTRB(left, 130, 40, 100), children: [
             Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
               Expanded(
@@ -248,6 +261,8 @@ class _ConsoleSettingsScreenState extends State<ConsoleSettingsScreen> {
                         archives,
                         const SizedBox(height: 26),
                         platform,
+                        const SizedBox(height: 26),
+                        boxArt,
                       ]),
                     ),
                   ]),
@@ -262,7 +277,7 @@ class _ConsoleSettingsScreenState extends State<ConsoleSettingsScreen> {
 
       final top = MediaQuery.paddingOf(context).top;
       return PushedFrame(
-        active: ShellTab.library,
+        active: ShellTab.consoles,
         child: ListView(
           padding: EdgeInsets.fromLTRB(18, top + 28, 18, PushedFrame.mobileBottom + MediaQuery.paddingOf(context).bottom),
           children: [
@@ -284,6 +299,8 @@ class _ConsoleSettingsScreenState extends State<ConsoleSettingsScreen> {
             archives,
             const SizedBox(height: 20),
             platform,
+            const SizedBox(height: 20),
+            boxArt,
           ],
         ),
       );

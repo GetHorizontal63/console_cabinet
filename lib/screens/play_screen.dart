@@ -107,7 +107,8 @@ class _PlayScreenState extends State<PlayScreen> {
   Future<void> _loadDetails() async {
     final id = widget.game.rom?.id;
     final api = context.romm.client;
-    if (id == null || api == null) return;
+    // Id 0: a file on this device that RomM doesn't know.
+    if (id == null || id == 0 || api == null) return;
     try {
       final r = await api.rom(id);
       if (mounted) setState(() => _rom = r);

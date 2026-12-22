@@ -109,7 +109,7 @@ class _StorageSetupScreenState extends State<StorageSetupScreen> {
       );
 
       if (wide) {
-        final w = MediaQuery.sizeOf(context).width;
+        final w = DesktopWidth.widthFor(MediaQuery.sizeOf(context).width); // the content column, not the window
         final left = (w * 0.12).clamp(40.0, 220.0).toDouble();
         return PushedFrame(
           active: ShellTab.profile,

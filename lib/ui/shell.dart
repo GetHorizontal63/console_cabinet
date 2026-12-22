@@ -10,6 +10,7 @@ import 'theme.dart';
 enum ShellTab {
   home('Home', 'Home'),
   library('Library', 'Library'),
+  consoles('Consoles', 'Consoles'),
   pc('PC games', 'PC'),
   downloads('Downloads', 'Queue'),
   emulators('Emulators', 'Emulators'),

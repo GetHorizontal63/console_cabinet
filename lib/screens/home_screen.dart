@@ -11,6 +11,7 @@ import '../services/pc_library.dart';
 import 'consoles_page.dart';
 import 'pc_games_tab.dart';
 import 'romm/connect_screen.dart';
+import 'romm/consoles_tab.dart';
 import 'romm/downloads_tab.dart';
 import 'romm/home_tab.dart';
 import 'romm/library_tab.dart';
@@ -101,6 +102,7 @@ class _HomeScreenState extends State<HomeScreen> {
           for (final (i, page) in [
             HomeTab(onConnect: _connect),
             LibraryTab(onConnect: _connect),
+            ConsolesTab(onConnect: _connect),
             PcLibrary.supported ? const PcGamesTab() : const SizedBox.shrink(),
             const DownloadsTab(),
             ConsolesPage(services: s),

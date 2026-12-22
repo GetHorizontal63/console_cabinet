@@ -259,26 +259,21 @@ class _View {
 
   Widget desktop(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
-    // This is built before PushedFrame narrows the page to the content
-    // column, so measure that column, not the whole window: on wide
-    // monitors the window width pushed the box art off the right edge.
-    final w = DesktopWidth.widthFor(size.width);
+    // The original layout, sized from the window as it always was. The page
+    // itself only gets the content column ([cw]), which is narrower on wide
+    // monitors, so the art column is held inside it and the text column
+    // stops short of the cover.
+    final w = size.width;
+    final cw = DesktopWidth.widthFor(w);
     final h = size.height.clamp(760.0, 960.0).toDouble();
-    final artW = (w * 0.18).clamp(200.0, 300.0).toDouble();
+    final artW = (w * 0.18).clamp(220.0, 300.0).toDouble();
     final artH = artW * 4 / 3;
-    final infoLeft = (w * 0.1).clamp(40.0, 260.0).toDouble();
-    final textLeft = infoLeft + 72;
-    // Versions / file column right of the art, when there's room for it;
-    // otherwise it goes under the actions.
-    const railW = 200.0;
-    final showRail = w >= 1200;
-    // The art column (accent strip; the cover hangs 20 px left of it) sits
-    // right of centre, never so far right that the cover or the versions
-    // column leave the page, and never so far left that it covers the text.
-    final maxCol = showRail ? w - 40 - railW - 60 - artW : w - 40 - artW + 20;
-    final colLeft = math.min(maxCol, math.max(w * 0.51, textLeft + 340 + 68)).toDouble();
-    final infoW = math.min(520.0, colLeft - 20 - 48 - textLeft).toDouble();
-    final railLeft = colLeft + artW + 60;
+    final colLeft = math.min(w * 0.51, cw - artW - 20);
+    final infoLeft = (w * 0.133).clamp(60.0, 260.0).toDouble();
+    final infoW = math.min(520.0, colLeft - infoLeft - 60 - 72 - 24);
+    final railLeft = colLeft + artW + 80;
+    final railW = math.max(190.0, cw - railLeft - 40);
+    final showRail = railLeft + 190 <= cw - 20;
 
     final hero = SizedBox(
       height: h,
@@ -313,7 +308,7 @@ class _View {
         // Info and actions.
         Positioned(left: infoLeft, top: 216, child: CodeLabel('ROM ${rom.id} ▾')),
         Positioned(
-          left: textLeft,
+          left: infoLeft + 72,
           top: 236,
           width: infoW,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -340,7 +335,8 @@ class _View {
                 Row(children: [for (final (a, b) in _shields) Padding(padding: const EdgeInsets.only(right: 12), child: Shield(a, b))]),
                 const SizedBox(height: 28),
                 _actions(context, mobile: false),
-                if (!showRail) ...[const SizedBox(height: 28), _versionSide(context)],
+                // No room beside the art: the version picker goes under the buttons.
+                if (!showRail && versions.length > 1) ...[const SizedBox(height: 28), _versionSide(context)],
               ]),
             ),
           ]),

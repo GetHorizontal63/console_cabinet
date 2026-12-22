@@ -190,11 +190,14 @@ class ShellNav {
 /// Desktop navigation: logo on the left, upper-case links on the right. The
 /// active link is an accent block hanging from the top edge with a bolt.
 class NavDesktop extends StatelessWidget {
-  const NavDesktop({super.key, required this.active, required this.onTab, this.badge = 0, this.onSearch});
+  const NavDesktop({super.key, required this.active, required this.onTab, this.badge = 0, this.onSearch, this.onBack});
   final ShellTab? active;
   final ValueChanged<ShellTab> onTab;
   final int badge;
   final VoidCallback? onSearch;
+
+  /// Pushed screens: a Back button in the top-left corner, before the logo.
+  final VoidCallback? onBack;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -207,7 +210,16 @@ class NavDesktop extends StatelessWidget {
           ),
         ),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const SizedBox(width: 40),
+          SizedBox(width: onBack == null ? 40 : 24),
+          if (onBack != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 16, right: 22),
+              child: Tooltip(
+                message: 'Back to the previous page',
+                child: CcButton('Back', onBack,
+                    icon: Icons.keyboard_double_arrow_left, kind: CcButtonKind.accent, height: 40, fontSize: 11),
+              ),
+            ),
           SizedBox(
             height: 72,
             child: InkWell(onTap: () => onTab(ShellTab.home), child: const Center(child: CcLogo())),
@@ -360,11 +372,11 @@ class PushedFrame extends StatelessWidget {
                         badge: context.downloads.activeCount,
                         onTab: (t) => ShellNav.go(context, t),
                         onSearch: () => openSearch(context),
+                        onBack: canPop ? () => Navigator.of(context).maybePop() : null,
                       ),
                     ),
                   ),
                 ),
-                if (canPop) const Positioned(left: 60, bottom: 0, child: BackTab(compact: true)),
               ]),
             ),
           )

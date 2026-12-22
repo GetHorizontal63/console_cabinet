@@ -19,12 +19,21 @@ class RunningGame {
     required this.emulator,
     required this.console,
     required this.title,
-  }) : startedAt = DateTime.now();
+    this.rom,
+  }) : startedAt = DateTime.now() {
+    // Nobody reads the emulator's console output; drain it so a chatty
+    // emulator never stalls on a full pipe.
+    process.stdout.drain<void>().catchError((_) {});
+    process.stderr.drain<void>().catchError((_) {});
+  }
 
   final Process process;
   final Emulator emulator;
   final Console console;
   final String title;
+
+  /// The RomM game being played, for the play screen's guide panel.
+  final Rom? rom;
   final DateTime startedAt;
 }
 
@@ -213,7 +222,7 @@ class GameLauncher {
     if (spec == null) {
       // No command line for this emulator (ES-DE has none either): open it on the game's folder.
       final proc = await Process.start(exe, const [], workingDirectory: exeDir);
-      return RunningGame(process: proc, emulator: emu, console: c, title: rom.name);
+      return RunningGame(process: proc, emulator: emu, console: c, title: rom.name, rom: rom);
     }
     final core = spec.args.any((a) => a.contains('{core}')) ? await _retroArchCore(exeDir, spec, c, onStatus) : '';
     String fill(String a) => a.replaceAll('{rom}', path).replaceAll('{core}', core);
@@ -221,7 +230,7 @@ class GameLauncher {
     final args = [...spec.windowed, ...spec.args].map(fill).toList();
     onStatus?.call('Starting ${emu.name}…', null);
     final proc = await Process.start(exe, args, workingDirectory: exeDir);
-    return RunningGame(process: proc, emulator: emu, console: c, title: rom.name);
+    return RunningGame(process: proc, emulator: emu, console: c, title: rom.name, rom: rom);
   }
 
   // ---------------------------------------------------------------- Android

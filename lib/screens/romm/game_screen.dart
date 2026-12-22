@@ -915,24 +915,28 @@ class _View {
 
   /// Full-window screenshot viewer; arrows, swipe or keys to move, Esc to close.
   void _gallery(BuildContext context, List<String?> shots, int start) {
-    showDialog<void>(
-      context: context,
-      barrierColor: const Color(0xF2000000),
-      builder: (ctx) => _Gallery(shots: shots, start: start),
-    );
+    ScreenshotGallery.show(context, shots, start);
   }
 }
 
-class _Gallery extends StatefulWidget {
-  const _Gallery({required this.shots, required this.start});
+/// Full-window screenshot viewer, shared with the play screen.
+class ScreenshotGallery extends StatefulWidget {
+  const ScreenshotGallery({super.key, required this.shots, required this.start});
+
+  static Future<void> show(BuildContext context, List<String?> shots, int start) => showDialog<void>(
+        context: context,
+        barrierColor: const Color(0xF2000000),
+        builder: (ctx) => ScreenshotGallery(shots: shots, start: start),
+      );
+
   final List<String?> shots;
   final int start;
 
   @override
-  State<_Gallery> createState() => _GalleryState();
+  State<ScreenshotGallery> createState() => _GalleryState();
 }
 
-class _GalleryState extends State<_Gallery> {
+class _GalleryState extends State<ScreenshotGallery> {
   late final _pages = PageController(initialPage: widget.start);
   late int _i = widget.start;
 

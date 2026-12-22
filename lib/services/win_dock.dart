@@ -53,6 +53,9 @@ class WinDock {
   static final _createRectRgn = DynamicLibrary.open('gdi32.dll').lookupFunction<
       IntPtr Function(Int32, Int32, Int32, Int32), int Function(int, int, int, int)>('CreateRectRgn');
 
+  static final _postMessage = _u.lookupFunction<Int32 Function(IntPtr, Uint32, IntPtr, IntPtr),
+      int Function(int, int, int, int)>('PostMessageW');
+
   static final _asyncKey = _u.lookupFunction<Int16 Function(Int32), int Function(int)>('GetAsyncKeyState');
 
   static const vkF11 = 0x7A;
@@ -284,6 +287,31 @@ class WinDock {
       calloc.free(info);
     }
   }
+
+  /// Undoes the docking: no owner, no clip. Done before the emulator closes
+  /// so its exit (and any "save before quitting?" prompt) isn't tied to us.
+  static void release(int hwnd) {
+    if (_isWindow(hwnd) == 0) return;
+    _setLong(hwnd, _gwlpOwner, 0);
+    _setWindowRgn(hwnd, 0, 1);
+    _clipped.remove(hwnd);
+    _stripped.remove(hwnd);
+  }
+
+  /// Asks every window of [processId] to close, as clicking its X would,
+  /// so the emulator saves memory cards and settings on the way out.
+  /// Returns false when it has no window to ask.
+  static bool askToClose(int processId) {
+    var asked = false;
+    for (final h in _allWindows()) {
+      if (_pidOf(h) != processId || _isVisible(h) == 0) continue;
+      _postMessage(h, _wmClose, 0, 0);
+      asked = true;
+    }
+    return asked;
+  }
+
+  static const _wmClose = 0x0010;
 
   /// Gives the emulator keyboard and controller focus.
   static void focus(int hwnd) => _foreground(hwnd);
